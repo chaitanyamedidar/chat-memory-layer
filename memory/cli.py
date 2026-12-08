@@ -1,6 +1,7 @@
-"""Command line: ingest, list, delete, context, chat, events."""
+"""Command line: ingest, list, delete, pending, consent, context, chat, eval, events."""
 import argparse
 import json
+import os
 import re
 import sys
 from datetime import date, datetime
@@ -53,6 +54,57 @@ def cmd_delete(db, args):
     print("deleted" if ok else "no such memory for this user")
 
 
+# Transcripts of `chat`. They stand in for the chat product's own history, which is where a
+# consent offer points: the memory layer keeps the pointer, never the text.
+CHATS = config.ROOT / "chats.jsonl"
+CATEGORY = {"H": "health", "M": "money", "R": "religion"}
+
+
+def find_conversation(conversation_id, args):
+    paths = (args.data or []) + [str(config.ROOT / "data" / "conversations.jsonl"), str(CHATS)]
+    for path in paths:
+        if os.path.exists(path):
+            for conv in read_jsonl(path):
+                if conv["conversation_id"] == conversation_id:
+                    return conv
+    return None
+
+
+def cmd_pending(db, args):
+    offers = store.pending_for(db, args.user, args.now)
+    if not offers:
+        print("(no questions waiting)")
+    for o in offers:
+        conv = find_conversation(o["conversation_id"], args)
+        quote = (" / ".join(conv["messages"][i]["content"] for i in o["messages"]) if conv
+                 else "(conversation not found: pass --data <file>)")
+        kind = "safety" if o["level"] == "hard" else "so advice fits you"
+        print(f"{o['id']}  [{CATEGORY[o['sens']]}, {kind}]  On {o['created_at']} you wrote:")
+        print(f'            "{quote}"')
+        print(f"            Remember this for future answers?   memory consent {args.user} {o['id']} yes|no")
+
+
+def cmd_consent(db, args):
+    offer = store.get_pending(db, args.user, args.id)
+    if offer is None:
+        print("no such question for this user")
+        return
+    yes = args.answer == "yes"
+    conv = find_conversation(offer["conversation_id"], args) if yes else None
+    if yes and conv is None:
+        print("conversation not found: pass --data <file>")
+        return
+    r = pipeline.answer_offer(db, args.user, args.id, yes, conv)
+    if not yes:
+        print("not stored; you will not be asked about this again")
+    elif r["status"] == "failed":
+        print("could not reach the model; the question is still open")
+    elif r["added"] + r["updated"]:
+        print(f"stored {r['added'] + r['updated']} memory(ies); see: memory list {args.user}")
+    else:
+        print("nothing could be stored" + (f" ({', '.join(r['rejected'])})" if r["rejected"] else ""))
+
+
 def cmd_context(db, args):
     embed.one("warm up")  # load the model first, so the time shown is the read path itself
     r = retrieve.retrieve(db, args.user, args.message, args.now)
@@ -85,6 +137,9 @@ def cmd_chat(db, args):
             "started_at": now.isoformat(timespec="seconds"), "messages": []}
     today = now.date().isoformat()
     print(f"Chatting as {args.user}. /quit to end, /list to see memories.")
+    waiting = len(store.pending_for(db, args.user, today))
+    if waiting:
+        print(f"{waiting} question(s) waiting about what to remember: memory pending {args.user}")
     while True:
         try:
             message = input("\nyou> ").strip()
@@ -111,8 +166,12 @@ def cmd_chat(db, args):
         print(f"\nassistant> {reply}")
         print(f"   [memory: {len(ctx['prefs'])} preferences, {len(ctx['facts'])} facts, {ctx['latency_ms']:.0f} ms]")
     if conv["messages"]:
+        with open(CHATS, "a", encoding="utf-8") as f:   # the transcript, so an offer can point at it
+            f.write(json.dumps(conv, ensure_ascii=False) + "\n")
         r = pipeline.process(db, conv, force=True)
         print(f"\n[conversation saved to memory: +{r['added']} ~{r['updated']} -{r['deleted']}]")
+        if r["offers"]:
+            print(f"[{r['offers']} question(s) for you about what to remember: memory pending {args.user}]")
 
 
 def main(argv=None):
@@ -137,6 +196,19 @@ def main(argv=None):
     s.add_argument("user")
     s.add_argument("id")
     s.set_defaults(fn=cmd_delete)
+
+    s = sub.add_parser("pending", help="questions waiting for the user: sensitive facts not stored without a yes")
+    s.add_argument("user")
+    s.add_argument("--now", default=date.today().isoformat())
+    s.add_argument("--data", action="append", help="JSONL file holding the conversation (repeatable)")
+    s.set_defaults(fn=cmd_pending)
+
+    s = sub.add_parser("consent", help="answer one of those questions")
+    s.add_argument("user")
+    s.add_argument("id")
+    s.add_argument("answer", choices=["yes", "no"])
+    s.add_argument("--data", action="append", help="JSONL file holding the conversation (repeatable)")
+    s.set_defaults(fn=cmd_consent)
 
     s = sub.add_parser("context", help="run the read path for one message")
     s.add_argument("user")

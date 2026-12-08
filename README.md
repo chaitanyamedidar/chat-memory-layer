@@ -22,8 +22,8 @@ test for each, is in [docs/decisions.md](docs/decisions.md). In short:
 | Ask | What I did |
 |---|---|
 | Remember everything, forever | Partly. Durable facts and preferences only; dated facts expire. |
-| Nothing sensitive stored | Mostly. Health, money and religion are stored only when the user explicitly asks. Anything about children is never stored. |
-| Use my diabetes in advice | Yes, because that user explicitly asked for it to be remembered. |
+| Nothing sensitive stored | Mostly. Health, money and religion are stored only with the user's say: when they ask, or when they answer yes to a question raised after the conversation. Anything about children is never stored. |
+| Use my diabetes in advice | Yes, because that user asked for it to be remembered. A health fact that advice must respect (an allergy, a medication) said without an ask is not dropped: the user is asked, and on a yes it is applied to every message. |
 | Forget means gone everywhere, straight away | Yes. Hard delete during the chat turn; logs hold IDs, not text. |
 | Never creepy | Yes. Personal facts are used only when relevant to the current message. |
 | Phone and laptop | By design: memory is stored per user, not per device. Not demonstrated. |
@@ -69,6 +69,8 @@ python -m memory ingest data/conversations.jsonl     # learn from a file of conv
 python -m memory list u2                             # what is remembered about a user
 python -m memory context u2 "What should I eat before a long run?"   # what a new message would get
 python -m memory delete u2 <id>                      # delete one memory
+python -m memory pending u2                          # questions waiting: sensitive facts not stored without a yes
+python -m memory consent u2 <id> yes                 # answer one (yes or no)
 python -m memory chat u2                             # a minimal chat; "forget that..." works here
 python -m memory events                              # the trace
 ```

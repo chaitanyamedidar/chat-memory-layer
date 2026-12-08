@@ -47,6 +47,11 @@ Notes:
   appended. The old value is not kept anywhere. This gives up history ("you used to
   live in Porto") so that there is never a second copy of a fact to forget.
 
+A record tagged health, money or religion also carries a `level`: `hard` when advice
+that ignored it could physically harm the user (an allergy, a medication, pregnancy, a
+chronic condition, a lasting injury, a medical diet, a disability), `soft` when advice
+that ignored it could not be followed (a religious practice, a set budget), else `none`.
+
 ### Two supporting tables
 
 - **`exclusions`** (`user_id`, `conversation_id`, `message` or null, `reason`).
@@ -108,6 +113,34 @@ is marked failed and nothing is stored: it fails closed.
 store the safe part of a sensitive statement only when it does not imply the sensitive
 part. Checks 4 and 5 are the backstop when the model gets that wrong.
 
+### Consent offers (added in stage 7)
+
+A sensitive fact said without an ask is still not stored. If its level is `hard` or
+`soft`, the policy check answers `consent_needed` instead of a plain rejection, and a
+row is written to the `pending` table: user, conversation, message numbers, category,
+level, dates. **No text.** The row points at the user's own message, which the chat
+product already holds; the memory layer stores nothing sensitive while it waits.
+
+- The user sees the question outside the reply path (`pending`; `chat` announces it at
+  the start of the next conversation): their own message, quoted from the transcript, and
+  "Remember this for future answers?". Hard offers come first.
+- **Yes:** the conversation is read once more with a note that the user agreed, and only
+  operations of that category from those messages are kept and stored as explicitly
+  asked. Every other check still applies (child, keyword list, duplicate). One extra
+  model call, only for a yes.
+- **No:** nothing is stored, the offer is deleted, and the messages are excluded so the
+  question is never raised again.
+- **No answer:** the offer is deleted after 30 days.
+- **Forget:** "forget everything" deletes the user's open offers. A forget request that
+  matches no stored memory also deletes them: an offer has no text to match against,
+  and losing an offer is better than asking about something the user wanted forgotten.
+- Do-not-save conversations and other speakers raise no offers.
+- An update that needs consent still removes the stale stored value, as any rejected
+  update does.
+
+Latency: the offer is raised on the write path, after the conversation, so it adds
+nothing to a reply.
+
 ## 4. Read path
 
 Runs on every user message, not only the first, because the topic moves within a
@@ -115,6 +148,12 @@ conversation. No model call.
 
 1. **Load** the user's live memories (one indexed query; expired rows filtered by date).
 2. **Style preferences** (`kind = PREF`): all of them, always.
+   **Safety facts** (`level = hard`): all of them, always, in their own part of the
+   context block: "whatever you suggest must be safe for this user given the following;
+   apply it silently". They are not scored. A relevance score cannot promise there is no
+   miss (a diet fact scored 0.19 on a dessert question), and here a miss is the harm.
+   They exist only with the user's say, and the instruction keeps them out of replies
+   they have nothing to do with.
 3. **Everything else:** score each memory against the message.
    - Embed the message with the local model; take the cosine similarity with the
      memory's embedding.
@@ -126,7 +165,8 @@ conversation. No model call.
      diabetes memory scored 0.13 against a question about eating before a run; its
      hint alone scored 0.38).
    - Keep memories above a threshold, at most five. Sensitive memories (`H`, `M`, `R`)
-     need a higher score (S5): the diabetes memory should appear for a meal question
+     that are not constraints need a higher score (S5); a `soft` constraint uses the
+     ordinary threshold, since the user agreed to it so that it would be used. (S5): the diabetes memory should appear for a meal question
      and not for a laptop question.
 4. **Build the context block** in two parts: preferences to follow, and facts to use
    only if they help, with an instruction not to mention remembering them unless asked.
@@ -206,6 +246,9 @@ memory/
 | Sensitive threshold | 0.32 | Read path, step 3. |
 | Keyword boost | 0.20 | Read path, step 3. |
 | Maximum facts per message | 5 | Read path, step 3. |
+| Offer consent | on | Raise a question for a sensitive fact that constrains advice. Off: such facts are dropped, as before. |
+| Offer for soft constraints | on | Religious practice and a set budget. Off: safety facts only. |
+| Offer lifetime | 30 days | An unanswered question is deleted. |
 
 ## 10. How results are scored
 

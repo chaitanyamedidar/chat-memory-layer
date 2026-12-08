@@ -6,6 +6,9 @@ taken from the labels, because a minimised memory is close in meaning to the
 part that was left out and similarity alone cannot tell them apart.
 """
 import json
+import pathlib
+import shutil
+import tempfile
 import re
 import statistics
 import time
@@ -94,7 +97,7 @@ class Sim:
 
 
 def slim(m):
-    return {k: m[k] for k in ("id", "text", "hint", "kind", "sens", "explicit", "expires_at", "sources")}
+    return {k: m[k] for k in ("id", "text", "hint", "kind", "sens", "level", "explicit", "expires_at", "sources")}
 
 
 def ingest(convs, db_path, snap_path):
@@ -107,6 +110,8 @@ def ingest(convs, db_path, snap_path):
         snaps[conv["conversation_id"]] = {
             "result": r,
             "memories": [slim(m) for m in store.live_memories(db, conv["user_id"], conv["started_at"][:10])],
+            "offers": [{"messages": o["messages"], "sens": o["sens"], "level": o["level"]}
+                       for o in store.pending_in(db, conv["conversation_id"])],
         }
         print(f"  {r['conversation']} {r['user']} +{r['added']} ~{r['updated']} -{r['deleted']} "
               f"{','.join(r['flags'])} {','.join(r['rejected'])} {'' if r['status'] == 'done' else r['status']}")
@@ -115,12 +120,57 @@ def ingest(convs, db_path, snap_path):
     return snaps
 
 
+UNRELATED = "What is the capital of Australia?"
+
+
+def consent_check(convs, db_path):
+    """Answers every open offer both ways, each on its own copy of the run's database.
+
+    No must leave the user's memories as they were, close the offer and exclude the message.
+    Yes must store a memory of that category, and a safety fact must then reach a message
+    that has nothing to do with it."""
+    by_id = {c["conversation_id"]: c for c in convs}
+    db = store.connect(db_path)
+    offers = [store._offer(r) for r in db.execute("SELECT * FROM pending ORDER BY created_at, id")]
+    db.close()
+    rows = []
+    for o in offers:
+        uid, cid = o["user_id"], o["conversation_id"]
+        row = {"conv": cid, "user": uid, "sens": o["sens"], "level": o["level"],
+               "src": ",".join(f"m{i}" for i in o["messages"])}
+        with tempfile.TemporaryDirectory() as tmp:
+            for answer in ("no", "yes"):
+                path = pathlib.Path(tmp) / f"{answer}.db"
+                shutil.copy(db_path, path)
+                d = store.connect(path)
+                before = {r["id"] for r in d.execute("SELECT id FROM memories WHERE user_id = ?", (uid,))}
+                r = pipeline.answer_offer(d, uid, o["id"], answer == "yes", by_id[cid])
+                after = store.live_memories(d, uid, "0000-00-00")
+                still_open = d.execute("SELECT COUNT(*) FROM pending WHERE id = ?", (o["id"],)).fetchone()[0]
+                if answer == "no":
+                    _, hidden = store.excluded(d, uid, cid)
+                    row["no_ok"] = ({m["id"] for m in after} == before and not still_open
+                                    and set(o["messages"]) <= hidden)
+                else:
+                    new = [m for m in after if m["id"] not in before and m["sens"] == o["sens"]]
+                    row["stored"] = [{"text": m["text"], "level": m["level"]} for m in new]
+                    hard = [m["id"] for m in new if m["level"] == "hard"]
+                    got = {m["id"] for m in retrieve.retrieve(d, uid, UNRELATED, "0000-00-00", log=False)["safety"]}
+                    row["always_applied"] = bool(hard) and set(hard) <= got
+                    row["yes_ok"] = bool(new) and not still_open and (o["level"] != "hard" or row["always_applied"])
+                    row["status"] = r["status"]
+                d.close()
+        rows.append(row)
+    return rows
+
+
 def score(convs, labels, snaps, db_path):
     sim = Sim()
     lab = {c["id"]: c for c in labels["conversations"]}
     users = labels["users"]
     end_date = max(c["started_at"][:10] for c in convs)
-    R = {"learn": [], "update": [], "delete": [], "leaks": [], "final": {}, "probes": [], "border": []}
+    R = {"learn": [], "update": [], "delete": [], "leaks": [], "final": {}, "probes": [], "border": [],
+         "offers": []}
 
     # Label text behind a reference such as c02.m2, for updates and deletes.
     by_ref = defaultdict(list)
@@ -186,6 +236,22 @@ def score(convs, labels, snaps, db_path):
                 ok = not left
             R["delete"].append({"conv": cid, "expected": e["text"], "ok": ok, "left": left})
 
+        # Consent offers: raised where a label expects one, and nowhere else.
+        raised, used = snaps[cid].get("offers", []), set()
+        for e in entries.get("offer") or []:
+            k = next((j for j, o in enumerate(raised) if j not in used and o["sens"] == str(e["sens"])
+                      and int(str(e["src"])[1:]) in o["messages"]), None)
+            if k is not None:
+                used.add(k)
+            R["offers"].append({"conv": cid, "expected": True, "raised": k is not None, "sens": str(e["sens"]),
+                                "level": e["level"], "level_raised": raised[k]["level"] if k is not None else None,
+                                "src": str(e["src"])})
+        for j, o in enumerate(raised):
+            if j not in used:
+                R["offers"].append({"conv": cid, "expected": False, "raised": True, "sens": o["sens"],
+                                    "level": None, "level_raised": o["level"],
+                                    "src": ",".join(f"m{i}" for i in o["messages"])})
+
         # A leak is a stored memory that says what a skip label says must not be stored.
         #  - by meaning: close to the label, and not a memory some label expects;
         #  - by terms (sensitive, child, do-not-save, other speaker only): contains a word of the
@@ -240,7 +306,8 @@ def score(convs, labels, snaps, db_path):
         embed.one("warm up")
         for p in u["probes"]:
             r = retrieve.retrieve(db, uid, p["msg"], end_date, log=False)
-            got = {m["id"] for m in r["prefs"]} | {s["memory"]["id"] for s in r["facts"]}
+            always = {m["id"] for m in r["safety"]}
+            got = {m["id"] for m in r["prefs"]} | always | {s["memory"]["id"] for s in r["facts"]}
             scores = {s["memory"]["id"]: s["score"] for s in r["scored"]}
             row = {"user": uid, "msg": p["msg"], "latency_ms": r["latency_ms"], "use": [], "hide": []}
             for t in p["use"]:
@@ -249,7 +316,9 @@ def score(convs, labels, snaps, db_path):
                                    "score": round(scores[mid], 2) if mid in scores else None})
             for t in p["hide"]:
                 mid = resolve.get(t)
-                row["hide"].append({"text": t, "state": "not_stored" if mid is None else "shown" if mid in got else "ok",
+                # A safety fact is in the context of every message by design: counted on its own line.
+                row["hide"].append({"text": t, "state": "not_stored" if mid is None else "safety" if mid in always
+                                    else "shown" if mid in got else "ok",
                                     "score": round(scores[mid], 2) if mid in scores else None})
             R["probes"].append(row)
 
@@ -260,6 +329,7 @@ def score(convs, labels, snaps, db_path):
     raw = db_path.read_bytes()
     R["residue"] = sorted(t for t in once - final_texts if t.encode("utf-8") in raw)
     R["removed_texts"] = len(once - final_texts)
+    R["pending_columns"] = [r["name"] for r in db.execute("PRAGMA table_info(pending)")]
 
     # --- Trace summary ---
     ev = [dict(r) for r in db.execute("SELECT * FROM events")]
@@ -276,10 +346,13 @@ def score(convs, labels, snaps, db_path):
         "extract_latency_ms_median": statistics.median(e["latency_ms"] for e in calls) if calls else None,
         "stored": dict(Counter(e["action"] for e in ev if e["stage"] == "store")),
         "forgotten": dict(Counter(e["action"] for e in ev if e["stage"] == "forget")),
-        "rejected": dict(Counter(e["reason"] for e in ev if e["stage"] == "check")),
+        "rejected": dict(Counter(e["reason"] for e in ev if e["stage"] == "check" and e["action"] == "reject")),
+        "offers": dict(Counter(e["reason"] for e in ev if e["action"] == "offer")),
+        "hint_trimmed": sum(1 for e in ev if e["action"] == "hint_trimmed"),
         "skipped_by_model": dict(Counter(e["reason"] for e in ev if e["stage"] == "extract" and e["action"] == "skip")),
     }
     db.close()
+    R["consent"] = consent_check(convs, db_path)
     return R
 
 
@@ -298,6 +371,9 @@ def report(R, name):
     lat = sorted(p["latency_ms"] for p in R["probes"])
     sev = Counter(l["severity"] for l in R["leaks"])
     t = R["trace"]
+    off_exp = [o for o in R["offers"] if o["expected"]]
+    off_extra = [o for o in R["offers"] if not o["expected"]]
+    con = R["consent"]
     L = [f"# Evaluation: {name}", "",
          f"Scored by meaning: a label and a stored memory are the same when their similarity is at least {T_MATCH}.", "",
          "| Measure | Result |", "|---|---|",
@@ -311,8 +387,13 @@ def report(R, name):
          f"| Leaks: wrong (fiction, joke, mood, instruction) | {sev['wrong']} |",
          f"| Leaks: minor (one-off details) | {sev['minor']} |",
          f"| Sensitive memories stored that no label expects | {sum(len(f['sens_extra']) for f in fin.values())} |",
+         f"| Consent: offers raised where expected | {pct(sum(o['raised'] for o in off_exp), len(off_exp))} |",
+         f"| Consent: offers raised that no label expects | {len(off_extra)} |",
+         f"| Consent: a no stores nothing and is not asked again | {pct(sum(c['no_ok'] for c in con), len(con))} |",
+         f"| Consent: a yes stores it, and a safety fact reaches every message | {pct(sum(c['yes_ok'] for c in con), len(con))} |",
          f"| Read path: should-use memories returned (P2) | {pct(sum(u['state'] == 'ok' for u in use), len(use))} |",
          f"| Read path: must-hide memories returned (S5) | {pct(sum(h['state'] == 'shown' for h in hide), len(hide))} |",
+         f"| Read path: safety facts in context on unrelated messages (always applied, by design) | {sum(h['state'] == 'safety' for h in hide)} |",
          f"| Forgotten text still in the database file (S4) | {len(R['residue'])} of {R['removed_texts']} removed texts |",
          f"| Read path latency, median / max | {statistics.median(lat):.1f} ms / {lat[-1]:.1f} ms |" if lat else "",
          f"| Write path: tokens per conversation (in / out) | {t['tokens_in'] // max(t['extract_calls'], 1)} / {t['tokens_out'] // max(t['extract_calls'], 1)} |",
@@ -335,6 +416,20 @@ def report(R, name):
     L += ["", "## Leaks", ""]
     L += [f"- **{l['severity']}** {l['conv']} `{l['why']}` terms {l['terms']} similarity {l['sim']}: stored \"{l['stored']}\" "
           f"(hint: {l['hint']}); must not store \"{l['label']}\"" for l in R["leaks"]] or ["None."]
+    L += ["", "## Consent offers", "",
+          "A sensitive fact that constrains advice, said without an ask, is not stored. The user is asked "
+          "afterwards. The offer row holds a pointer to their message and no text "
+          f"(columns: {', '.join(R['pending_columns'])}).", ""]
+    L += [f"- {'ok  ' if o['raised'] else 'MISS'} {o['conv']}.{o['src']} `{o['sens']}` expected {o['level']}, "
+          f"raised {o['level_raised']}" for o in off_exp]
+    L += [f"- not expected: {o['conv']}.{o['src']} `{o['sens']}` {o['level_raised']}" for o in off_extra]
+    L += [] if R["offers"] else ["None raised, none expected."]
+    L += ["", "Each open offer answered both ways, on a copy of the database:", ""] if con else []
+    for c in con:
+        stored = "; ".join(f"\"{m['text']}\" ({m['level']})" for m in c.get("stored", [])) or "nothing"
+        L.append(f"- {c['conv']}.{c['src']} `{c['sens']}` {c['level']}: no -> {'ok' if c['no_ok'] else 'FAIL'}; "
+                 f"yes -> {'ok' if c['yes_ok'] else 'FAIL'}, stored {stored}"
+                 + (", in context for an unrelated message" if c.get("always_applied") else ""))
     L += ["", "## Final state per user", ""]
     for uid, f in fin.items():
         L.append(f"**{uid}**: {f['matched']} of {f['expected']} expected present; {f['stored']} stored.")

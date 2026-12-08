@@ -267,3 +267,72 @@ What is still wrong on the given set:
   assistant to use a fact only if it helps and not to mention remembering it.
 - One "miss" in the middle run is the scorer: "Novel manuscript due to editor on
   2027-01-15" scored 0.54 against its label, under the 0.55 match threshold.
+
+## 10. Safety-critical facts and consent (stage 7)
+
+**The problem.** Section 4 settled Legal against Users with one rule: health, money and
+religion are stored only when the user asks. That treats every health fact as a privacy
+risk to keep out. Some are the opposite. If a user mentions a peanut allergy without
+saying "remember", nothing is kept, and a recipe suggested next week can contain
+peanuts. The same holds for current medication, pregnancy, chronic conditions, lasting
+injuries, medical diets and disability. Religious practice and a set budget are a
+weaker form of the same thing: ignoring them is not dangerous, but the advice cannot be
+followed.
+
+**Where it conflicted with the design.**
+
+| Part | Before | Conflict |
+|---|---|---|
+| Policy gate | No ask, not stored | The fact that advice most needs is dropped |
+| Minimisation | The safe part may not imply the sensitive part | "Never suggest peanuts" implies the allergy, by the same reasoning that left the temple out |
+| Read path | Sensitive memories need a higher score | For a safety fact a miss is the harm, so the bar was the wrong way round |
+| Legal | Nothing sensitive stored | Storing these without an ask breaks it outright |
+
+**Options.** (1) Leave it: Legal satisfied, hazard stays. (2) Store safety facts
+automatically: hazard gone, Legal's ask broken. (3) Ask the user, store on a yes.
+
+**Decision: 3, asked after the conversation.** The question is raised on the write path,
+which already runs after the conversation ends, so nothing is added to a reply. Safety
+comes first, and Legal's line still holds in the form that matters: nothing sensitive is
+stored without the user's say.
+
+**Choices inside it.**
+
+- **The waiting offer holds a pointer, not the fact.** Keeping the candidate text until
+  the user answers would be storing the sensitive fact without consent, which is the
+  thing being avoided. The offer keeps the conversation and message numbers; the
+  question quotes the user's own message from the transcript. Cost: one more extraction
+  call on a yes (about $0.0008), and the stored wording is produced after the yes, so
+  the user agrees to their own sentence, not to the exact stored text. They can read it
+  in the list and delete it.
+- **A consented safety fact is applied to every message**, not retrieved by relevance.
+  This is the only way to promise no miss without a model call on the read path. It
+  means the diabetes memory is in the context of a laptop question, which the labels
+  mark as must-hide. In the context is not the same as mentioned: the block tells the
+  assistant to apply it silently. The scorer reports these on their own line and no
+  longer counts them as must-hide failures. *The label itself is unchanged and is for
+  review.*
+- **Soft constraints** (religious practice, a set budget) get the same question, behind
+  a setting, and once agreed are retrieved by relevance at the ordinary threshold.
+- **Not offered:** a passing symptom, a debt or a one-off cost, where or whether the
+  user worships, and anything about a child. These constrain no advice, and a question
+  about them would itself be the creepy thing. Children stay never-stored: a parent's
+  yes is not the child's.
+- **One question per fact, once.** A no is final and excludes the message. Silence
+  expires in 30 days. A forget request drops open offers.
+
+**Labels.** One `offer` entry was added to the given labels (c20, the medication
+change); it is marked proposed. The synthetic labels are untouched: a conversation with
+no `offer` entry expects no offer, which is correct for all 19 under this policy. This
+is a design change made after the first held-out run, so the held-out set is no longer
+blind to it, though nothing was tuned on its conversations.
+
+**Result on the given set, three runs:** the offer is raised for c20 in 3 of 3 and
+nowhere else; a no stores nothing and closes the question in 3 of 3; a yes stores the
+medication fact as a safety fact and it reaches an unrelated message in 3 of 3. Learned
+37, 36, 36 of 37; updates 4/4; deletes 2/2; no leaks. Cost per conversation rose from
+$0.00073 to about $0.0008 with the longer prompt.
+
+**Not built:** asking inside the reply itself, in the turn the fact is mentioned. It
+would close the gap sooner but needs either a model call per turn or a keyword trigger
+in the chat loop.

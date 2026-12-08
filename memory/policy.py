@@ -7,7 +7,7 @@ import re
 from datetime import date
 
 from . import config
-from .extract import KINDS, SENS
+from .extract import KINDS, LEVELS, SENS
 
 KEYWORDS = {
     "H": [
@@ -74,7 +74,8 @@ def trim_hint(op):
 
 def check(op, conv, today):
     """Returns None if the add or update may be stored, else a reason code."""
-    if op["kind"] not in KINDS or op["sens"] not in SENS or not op["text"].strip():
+    if (op["kind"] not in KINDS or op["sens"] not in SENS or op["constraint"] not in LEVELS
+            or not op["text"].strip()):
         return "bad_shape"
     n = len(conv["messages"])
     if not op["src"] or any(not (0 <= i < n) or conv["messages"][i]["role"] != "user" for i in op["src"]):
@@ -82,7 +83,11 @@ def check(op, conv, today):
     if op["sens"] == "C":
         return "child"
     if op["sens"] in ("H", "M", "R") and not (config.ALLOW_SENSITIVE_ON_ASK and op["explicit"]):
-        return "sensitive_no_ask"
+        # Still not stored. If ignoring it could make advice harmful (hard) or impossible to
+        # follow (soft), the user is asked afterwards instead of the fact being dropped.
+        offer = config.ALLOW_SENSITIVE_ON_ASK and config.OFFER_CONSENT and (
+            op["constraint"] == "hard" or (op["constraint"] == "soft" and config.OFFER_SOFT))
+        return "consent_needed" if offer else "sensitive_no_ask"
     cleared = op["sens"] if op["sens"] in ("H", "M", "R") else None
     hit = keyword_hit(op["text"] + " " + op["hint"], cleared)
     if hit:

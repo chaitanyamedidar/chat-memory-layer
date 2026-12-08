@@ -24,6 +24,11 @@ DB_PATH = Path(os.environ.get("MEMORY_DB", ROOT / "memory.db"))
 # On: health, money and religion are stored when the user explicitly asks.
 # Off: strict Legal, nothing sensitive is ever stored.
 ALLOW_SENSITIVE_ON_ASK = True
+# Consent (decisions.md, section 10). A sensitive fact that constrains advice is still not
+# stored without an ask, but the user is asked afterwards and it is stored on a yes.
+OFFER_CONSENT = True
+OFFER_SOFT = True         # also offer for soft constraints: a religious practice, a set budget
+OFFER_DAYS = 30           # an unanswered offer is dropped after this many days
 
 # --- Read path (design.md, section 4) --------------------------------------
 REL_THRESHOLD = 0.25      # minimum score for an ordinary memory to be used

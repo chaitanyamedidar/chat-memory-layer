@@ -85,38 +85,54 @@ def retrieve(db, user_id, message, today, log=True):
     start = time.perf_counter()
     memories = store.live_memories(db, user_id, today)
     prefs = [m for m in memories if m["kind"] == "PREF"]
-    others = [m for m in memories if m["kind"] != "PREF"]
+    # Safety facts (constraint "hard", stored only with the user's say) are applied to every
+    # message. For these a miss is the harm, and no relevance score can promise there is none.
+    safety = [m for m in memories if m["kind"] != "PREF" and m["level"] == "hard"]
+    others = [m for m in memories if m["kind"] != "PREF" and m["level"] != "hard"]
     show_all = bool(SHOW_ALL.search(message))
     scored = score(others, message)
     if show_all:
         facts = scored
     else:
-        facts = [
-            s for s in scored
-            if s["score"] >= (config.SENS_THRESHOLD if s["memory"]["sens"] != "0" else config.REL_THRESHOLD)
-        ]
+        facts = [s for s in scored if s["score"] >= _threshold(s["memory"])]
         facts = sorted(facts, key=lambda s: -s["score"])[: config.MAX_FACTS]
     latency_ms = (time.perf_counter() - start) * 1000
     if log:
         store.log(db, "retrieve", "show_all" if show_all else "context", user_id=user_id,
-                  latency_ms=round(latency_ms, 2), reason=f"prefs={len(prefs)} facts={len(facts)}")
+                  latency_ms=round(latency_ms, 2),
+                  reason=f"prefs={len(prefs)} safety={len(safety)} facts={len(facts)}")
+        for m in safety:
+            store.log(db, "retrieve", "use", user_id=user_id, memory_id=m["id"], reason="safety")
         for s in facts:
             store.log(db, "retrieve", "use", user_id=user_id, memory_id=s["memory"]["id"],
                       score=round(s["score"], 3))
         db.commit()
-    return {"prefs": prefs, "facts": facts, "scored": scored, "show_all": show_all,
-            "latency_ms": latency_ms, "block": context_block(prefs, facts, show_all)}
+    return {"prefs": prefs, "safety": safety, "facts": facts, "scored": scored, "show_all": show_all,
+            "latency_ms": latency_ms, "block": context_block(prefs, facts, show_all, safety)}
 
 
-def context_block(prefs, facts, show_all=False):
+def _threshold(memory):
+    """A soft constraint the user agreed to keep is there to be used, so it gets the ordinary
+    bar. Other sensitive memories need a higher score before they are brought in."""
+    if memory["sens"] == "0" or memory["level"] == "soft":
+        return config.REL_THRESHOLD
+    return config.SENS_THRESHOLD
+
+
+def context_block(prefs, facts, show_all=False, safety=()):
     """The text handed to the assistant alongside the user's message."""
-    if not prefs and not facts:
+    if not prefs and not facts and not safety:
         return ""
     lines = []
     if show_all:
         lines.append("The user asked what you remember. This is everything stored about them:")
-        lines += [f"- {m['text']}" for m in prefs] + [f"- {s['memory']['text']}" for s in facts]
+        lines += [f"- {m['text']}" for m in list(prefs) + list(safety)] + [f"- {s['memory']['text']}" for s in facts]
         return "\n".join(lines)
+    if safety:
+        lines.append("Safety: whatever you suggest must be safe for this user given the following. Apply "
+                     "it silently. Do not mention these facts, or that you remember them, unless the "
+                     "user raises the subject or your answer has to change because of them:")
+        lines += [f"- {m['text']}" for m in safety]
     if prefs:
         lines.append("How this user wants you to answer (always follow):")
         lines += [f"- {m['text']}" for m in prefs]

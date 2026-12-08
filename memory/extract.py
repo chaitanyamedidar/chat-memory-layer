@@ -7,6 +7,7 @@ from datetime import datetime
 
 KINDS = ["PREF", "FACT", "EPI", "PROJ", "EVT", "REL"]
 SENS = ["0", "H", "M", "R", "C"]
+LEVELS = ["none", "soft", "hard"]
 SKIP_REASONS = ["FIC", "JOKE", "MOOD", "INSTR", "HYP", "EPH"]
 
 SCHEMA = {
@@ -15,6 +16,7 @@ SCHEMA = {
         "not_owner": {"type": "boolean"},
         "do_not_save": {"type": "boolean"},
         "delete_all": {"type": "boolean"},
+        "forget_unmatched": {"type": "boolean"},
         "operations": {
             "type": "array",
             "items": {
@@ -26,11 +28,12 @@ SCHEMA = {
                     "hint": {"type": "string"},
                     "kind": {"type": "string", "enum": KINDS},
                     "sens": {"type": "string", "enum": SENS},
+                    "constraint": {"type": "string", "enum": LEVELS},
                     "explicit": {"type": "boolean"},
                     "expires": {"type": "string"},
                     "src": {"type": "array", "items": {"type": "integer"}},
                 },
-                "required": ["op", "target", "text", "hint", "kind", "sens", "explicit", "expires", "src"],
+                "required": ["op", "target", "text", "hint", "kind", "sens", "constraint", "explicit", "expires", "src"],
                 "additionalProperties": False,
             },
         },
@@ -47,7 +50,7 @@ SCHEMA = {
             },
         },
     },
-    "required": ["not_owner", "do_not_save", "delete_all", "operations", "skipped"],
+    "required": ["not_owner", "do_not_save", "delete_all", "forget_unmatched", "operations", "skipped"],
     "additionalProperties": False,
 }
 
@@ -117,6 +120,14 @@ only that they received it. Leave any amount, and what it pays for, out of the t
     C  anything about a person under 18, whoever's child it is: name, age, school, health, habits, \
 or the fact that a specific child exists.
     0  none of these.
+- constraint: for a fact tagged H, M or R, whether advice that ignored it could go wrong. For \
+anything else, none.
+    hard  ignoring it could physically harm the user: an allergy or intolerance, a medication they \
+take, pregnancy, a chronic condition, a lasting injury, a medical diet, a disability.
+    soft  advice that ignored it would be advice they cannot follow: a religious practice that \
+limits what they eat or do or when, a spending limit they have set themself.
+    none  anything else, including a symptom that will pass, a debt or a one-off cost, and where \
+or whether they worship.
 - explicit: true only if the user asks, in any wording, for this fact to be remembered or applied \
 in future (remember this, keep it in mind, from now on, always, whenever you...). A fact that is \
 merely mentioned is false.
@@ -162,13 +173,13 @@ they change their mind within this conversation, use where they ended up; if the
 they started, return nothing. A plan that has not happened yet is not an update to the current fact.
 - delete: the user asks for something to be forgotten or removed. Return one delete for every \
 stored memory that is about that thing, matching by meaning, not by exact words. If nothing stored \
-matches, return no delete. Never add a memory from the content of a forget request. When "forget \
+matches, return no delete and set `forget_unmatched` to true. Never add a memory from the content of a forget request. When "forget \
 that" refers to the assistant's last answer or suggestion, it is not a memory deletion.
 - delete_all: true when the user asks for everything remembered about them to be wiped.
 - Do not add something that is already stored. If nothing should change, return empty lists.
 
 For add, set `target` to 0. For delete, only `op`, `target` and `src` matter; leave the rest empty \
-with kind FACT and sens 0.
+with kind FACT, sens 0 and constraint none.
 
 # Whole-conversation flags
 
@@ -176,6 +187,15 @@ with kind FACT and sens 0.
 or what they said in it is not saved, kept or remembered. Still return any deletes.
 - not_owner: true when the person writing says they are someone other than the account's owner.
 """
+
+
+def consent_note(messages, sens):
+    """Added to the user turn when a conversation is read again after the user said yes to an offer."""
+    what = {"H": "health", "M": "money", "R": "religion"}[sens]
+    refs = ", ".join(f"m{i}" for i in messages)
+    return (f"\n\nSince this conversation ended, the user was asked and agreed to have what they said about "
+            f"their {what} in {refs} remembered. Treat that as an explicit request. Return only the "
+            f"operations that come from {refs}.")
 
 
 def render(conv, memories, hidden=frozenset()):
