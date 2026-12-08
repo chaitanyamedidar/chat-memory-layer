@@ -86,6 +86,14 @@ python -m memory events                              # the trace
 `ingest` takes any JSONL file in the same format as the given data. Memories are kept in
 `memory.db`; delete that file to start again.
 
+A consent question lasts 30 days from the date of its conversation, and the given
+conversations are dated September to November 2026, so run today `pending` shows nothing
+waiting. To see the one the given data raises, give a date inside its lifetime:
+
+```
+python -m memory pending u2 --now 2026-11-10
+```
+
 To score a run against labels, and to time the read path:
 
 ```
