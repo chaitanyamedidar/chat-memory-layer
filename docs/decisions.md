@@ -181,13 +181,15 @@ needs a retrieval step that B does not.
 - **Two tiers on the read path**, matching the `use` label. Style preferences (`ALW`)
   are always applied. Everything else (`REL`) is retrieved only when relevant to the
   current message, with a threshold, so an unrelated question gets none.
-- **Relevance by local embeddings, not keywords.** The probes need meaning ("dinner
-  recipe" must find "is vegetarian"), which keyword search misses. A hosted embedding
-  call would spend most of the 300 ms on the network, so the model runs locally.
+- **Hybrid relevance: local embeddings plus a keyword boost.** The probes need meaning
+  ("dinner recipe" must find "is vegetarian"), which keyword search misses. Embeddings
+  in turn are weak on names and rare terms ("Kavya", "Mare Street"), so an exact match
+  on such a term adds to the score. A hosted embedding call would spend most of the
+  300 ms on the network, so the model runs locally.
 - **Relevance hints written at extraction time.** The extraction call also writes a
   short "relevant when" line per memory (for example, "recipes, meal plans, eating
-  out"), and that is what gets embedded. The expensive thinking happens on the write
-  path, where latency does not matter.
+  out"). The fact and its hint are embedded together as one text. The expensive
+  thinking happens on the write path, where latency does not matter.
 - **SQLite, one row per memory, embedding in the same row.** Deleting the row deletes
   the vector with it. No vector database: one user has tens of memories, so a full scan
   is faster than any index.
@@ -195,13 +197,19 @@ needs a retrieval step that B does not.
   sensitivity and whether the user explicitly asked. Policy (S2), expiry (S1) and
   do-not-save (D5) are applied in code after the call, and every rejection is logged
   with its reason.
+- **A keyword list runs over every record before it is saved.** Minimisation means the
+  model rewrites the fact, and a rewrite can leave the sensitive part in ("volunteers
+  at the temple"). A short list of health, money, religion and child terms is checked
+  against the fact and its hint; a hit on a record not cleared as sensitive rejects it.
+  It is a backstop, not the policy: it cannot catch a paraphrase, and it will sometimes
+  reject a harmless record. Losing a memory is preferred to leaking one.
 - **One extraction call per conversation**, run when the conversation ends. Forget and
   do-not-save are the exception: they take effect in the turn they are said.
 
 ### Risks to check in the build
 
-- The model tags a sensitive fact as not sensitive and it passes the policy check. A
-  second, independent check is the planned fix if the evals show it.
+- The model tags a sensitive fact as not sensitive and it passes the policy check. The
+  keyword list catches the plain cases; a paraphrase still gets through.
 - Short memory texts make similarity scores noisy, so the relevance threshold may not
   separate "use" from "hide" cleanly. The probes will show this.
 - A forget whose wording differs from the stored text (c29: "temple" against
