@@ -94,7 +94,8 @@ already processed is skipped.
 5. **Log** one event per operation and per rejection.
 
 **Model routing.** Gemini Flash first. On an error, a timeout or JSON that does not
-match the schema, retry once, then call Claude Haiku. If both fail, the conversation
+match the schema, retry once, then call Claude Haiku. A rate limit or an overloaded
+response skips the retry and goes straight to Claude. If both fail, the conversation
 is marked failed and nothing is stored: it fails closed.
 
 **Minimisation** (S2) happens inside the extraction call: the prompt tells the model to
@@ -142,7 +143,9 @@ fully processed before the next begins, so the difference does not show there.
 
 **"Everywhere."** The fact's text exists in exactly one place, the `memories` row, with
 its embedding beside it. The trace and the exclusions hold IDs and message references.
-The test after a forget is a search of the database file for the forgotten words.
+The test after a forget is a search of the database file for the forgotten words. SQLite
+does not clear a deleted row's bytes by default, and that search found them in the first
+build, so the database is opened with `secure_delete` on, which overwrites freed space.
 
 ## 6. Trace
 

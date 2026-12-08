@@ -4,8 +4,8 @@ A memory layer that learns facts and preferences about a user
 from their conversations, uses them in later conversations, lets the user see and delete
 them, and updates them when the user changes something.
 
-> **Status: in progress.** Requirements and decisions are done; nothing is built yet.
-> This README is a first draft and is rewritten at submission.
+> **Status: in progress.** All four features run end to end on the given conversations.
+> Evaluation and tuning are next. This README is rewritten at submission.
 
 ## What it will do
 
@@ -46,7 +46,35 @@ Legal's sign-off; here it is a single policy setting that can be switched off.
 
 ## How to run
 
-To be written once the code exists.
+Python 3.11 or later.
+
+```
+python -m venv .venv
+.venv\Scriptsctivate            # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Put at least one key in a `.env` file in this folder:
+
+```
+GEMINI_API_KEY=...
+ANTHROPIC_API_KEY=...
+```
+
+Gemini Flash is tried first and Claude Haiku is the fallback. The first run downloads a
+small local embedding model (about 220 MB).
+
+```
+python -m memory ingest data/conversations.jsonl     # learn from a file of conversations
+python -m memory list u2                             # what is remembered about a user
+python -m memory context u2 "What should I eat before a long run?"   # what a new message would get
+python -m memory delete u2 <id>                      # delete one memory
+python -m memory chat u2                             # a minimal chat; "forget that..." works here
+python -m memory events                              # the trace
+```
+
+`ingest` takes any JSONL file in the same format as the given data. Memories are kept in
+`memory.db`; delete that file to start again.
 
 ## Results
 
