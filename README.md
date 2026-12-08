@@ -50,7 +50,7 @@ Python 3.11 or later.
 
 ```
 python -m venv .venv
-.venv\Scriptsctivate            # macOS/Linux: source .venv/bin/activate
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
