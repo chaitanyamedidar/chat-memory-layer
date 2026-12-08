@@ -1,6 +1,7 @@
 """The read path (design.md, section 4). Runs on every user message. No model call."""
 import re
 import time
+from collections import Counter
 
 import numpy as np
 
@@ -66,10 +67,12 @@ def _boost_terms(memories):
     "Has type 2 diabetes" scores 0.13 against "what should I eat before my long run?"
     even with a hint about meals and running, because the fact dominates the embedding."""
     terms = [_terms(m["text"]) for m in memories]
+    # One count over all memories, not each memory against every other: the pairwise
+    # version took 180 ms for a user with 1000 memories.
+    seen_in = Counter(t for ts in terms for t in ts)
     out = []
     for i, m in enumerate(memories):
-        others = set().union(*(t for j, t in enumerate(terms) if j != i)) if len(terms) > 1 else set()
-        rare = {t for t in terms[i] - others if len(t) >= 4}
+        rare = {t for t in terms[i] if seen_in[t] == 1 and len(t) >= 4}
         out.append(_names(m["text"]) | rare | _terms(m["hint"]))
     return out
 

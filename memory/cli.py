@@ -252,6 +252,11 @@ def main(argv=None):
     s.add_argument("--reuse", action="store_true", help="score the last run again without calling the model")
     s.set_defaults(fn=cmd_eval)
 
+    s = sub.add_parser("bench", help="time the read path over repeated rounds (uses --db)")
+    s.add_argument("--labels", default=str(config.ROOT / "data" / "labels.yaml"), help="labels file with probe messages")
+    s.add_argument("--rounds", type=int, default=20)
+    s.set_defaults(fn=lambda db, args: __import__("memory.bench", fromlist=["run"]).run(args.db, args.labels, args.rounds))
+
     s = sub.add_parser("events", help="show the most recent trace rows")
     s.add_argument("-n", type=int, default=40)
     s.set_defaults(fn=cmd_events)

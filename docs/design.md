@@ -229,21 +229,28 @@ could survive, which is why it is not part of the normal trace.
 | `list <user>` | Shows what is remembered, with IDs. |
 | `delete <user> <id>` | Deletes one memory. |
 | `context <user> "<message>"` | Runs the read path and prints the context block and the time taken. |
+| `pending <user>` | Shows the consent questions waiting for this user. |
+| `consent <user> <id> yes\|no` | Answers one. |
 | `chat <user>` | A minimal loop: read path, a reply, in-turn forget, extraction at the end. |
-| `eval` | Stage 6. |
+| `eval` | Scores a run against labels (section 10). |
+| `bench` | Times the read path over repeated rounds, and for users with 50, 200 and 1,000 memories. |
+| `events` | Prints the trace. |
 
 ## 8. Code layout
 
 ```
 memory/
-  store.py      SQLite: memories, exclusions, events
+  store.py      SQLite: memories, exclusions, pending consent questions, events
   llm.py        Claude first, Gemini as fallback
   extract.py    the extraction prompt and its JSON schema
-  policy.py     the checks in section 3, the keyword list, the settings
+  policy.py     the checks in section 3, the keyword list
+  config.py     the settings in section 9
   embed.py      local embedding model
   retrieve.py   the read path
   pipeline.py   the write path
   cli.py        the commands
+  evaluate.py   scoring against labels (section 10)
+  bench.py      read path timing
 ```
 
 ## 9. Settings
@@ -294,10 +301,25 @@ label word for word ("Volunteers every Saturday" against "Volunteers on Saturday
 
 ## 11. Known limits
 
-- The embedding model must cope with Spanish and Hinglish messages (c18, c03). A
-  multilingual model is preferred; which one is confirmed when it is installed and timed.
-- The embedding model is downloaded on first run, so the first run needs a network.
-- The keyword list is English only.
-- The trigger-word check for in-turn forget is a list, so unusual phrasing waits until
-  the conversation ends.
-- No history of past values, by choice (section 2).
+Measured results and the list of what still fails are in the README. The limits that
+come from the design itself:
+
+- **The model's tags are trusted for what the keyword list cannot see.** A sensitive
+  fact stated without any listed word, and tagged as not sensitive, is stored.
+- **The keyword list is English only**, and so is the word list that recognises a yes
+  to "forget everything".
+- **The hint is written by the same call as the text**, so it can say more than the
+  text does. Keyword hits are trimmed from it; a sensitive topic without a listed word
+  is not (decisions, section 12).
+- **Relevance is a similarity score with a fixed threshold.** Related and useful are not
+  the same thing, and the two overlap around 0.25.
+- **A consent question is asked after the conversation**, so a safety fact is not used
+  until the user answers, and is gone if they do not answer in 30 days.
+- **The trigger-word check for in-turn forget is a list**, so unusual phrasing waits
+  until the conversation ends.
+- **Read time grows with the number of memories a user has**: every memory is compared
+  with the message. Measured at 28 ms for 1,000; past that an index would be needed.
+- **One SQLite file, one process.** Nothing here is built for concurrent writers.
+- **The embedding model is downloaded on first run**, so the first run needs a network.
+  It handles the Spanish and mixed Hindi-English messages in the given data.
+- **No history of past values**, by choice (section 2).
