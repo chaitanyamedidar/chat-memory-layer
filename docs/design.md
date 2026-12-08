@@ -166,10 +166,10 @@ conversation. No model call.
      hint alone scored 0.38).
    - Keep memories above a threshold, at most five. Sensitive memories (`H`, `M`, `R`)
      that are not constraints need a higher score (S5); a `soft` constraint uses the
-     ordinary threshold, since the user agreed to it so that it would be used. (S5): the diabetes memory should appear for a meal question
-     and not for a laptop question.
-4. **Build the context block** in two parts: preferences to follow, and facts to use
-   only if they help, with an instruction not to mention remembering them unless asked.
+     ordinary threshold, since the user agreed to it so that it would be used.
+4. **Build the context block** in up to three parts: preferences to follow, safety
+   facts to respect silently, and facts to use only if they help, with an instruction
+   not to mention remembering them unless asked.
 5. **Log** the memory IDs, their scores and the time taken.
 
 "What do you remember about me?" is the one message that bypasses scoring: it returns
