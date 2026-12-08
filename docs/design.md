@@ -181,7 +181,8 @@ the full list.
 |---|---|---|
 | Delete by ID | A command | The row is deleted and its sources excluded, in one transaction. |
 | "Forget that…" in chat | The extraction call returns a `delete` naming the memory | Same as above. If nothing matches, nothing is deleted and the reply says so. |
-| "Wipe everything" | The extraction call returns `delete_all` | Every row of that user is deleted and its sources excluded. |
+| "Wipe everything", in a live chat | The extraction call returns `delete_all` | Nothing is deleted yet. The assistant says how many memories there are, that it cannot be undone, and asks for a yes. On a yes in the next message, every row of that user is deleted and its sources excluded; on anything else, nothing is. |
+| "Wipe everything", in a conversation processed after it ended | The same | Every row of that user is deleted and its sources excluded, with no question. |
 | "Don't save this chat" | The extraction call returns `do_not_save` | Nothing is stored and the conversation is excluded. |
 
 **"Straight away."** Extraction normally runs when the conversation ends, which is too
@@ -191,6 +192,14 @@ runs at once on the conversation so far, before the reply. A false match costs o
 call. A forget phrased with none of these words is still honoured, but at the end of the
 conversation and not in the turn. When conversations are replayed from a file, each is
 fully processed before the next begins, so the difference does not show there.
+
+**Why a wipe is confirmed and a single forget is not.** A wipe is the one action that
+cannot be undone, and a misreading of "forget it, never mind" would erase everything.
+One question in the same turn costs seconds, so "straight away" still holds. A single
+forget stays immediate: the cost of a mistake is one memory the user can state again.
+The confirmation exists only where there is someone to ask. For a conversation that has
+already ended, holding the user's data for days after a clear request to delete it
+would be the worse failure, so the wipe is carried out.
 
 **"Everywhere."** The fact's text exists in exactly one place, the `memories` row, with
 its embedding beside it. The trace and the exclusions hold IDs and message references.

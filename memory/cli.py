@@ -16,6 +16,9 @@ FORGET_TRIGGER = re.compile(
 )
 
 
+CONFIRM = re.compile(r"^\W*(yes|yep|yeah|y|confirm|confirmed|do it|go ahead|sure|please do)\b", re.IGNORECASE)
+
+
 def read_jsonl(path):
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
@@ -136,6 +139,8 @@ def cmd_chat(db, args):
     conv = {"conversation_id": "chat_" + now.strftime("%Y%m%d_%H%M%S"), "user_id": args.user,
             "started_at": now.isoformat(timespec="seconds"), "messages": []}
     today = now.date().isoformat()
+    awaiting_wipe = False
+    embed.one("warm up")  # load the model now, so the time shown per message is the read path itself
     print(f"Chatting as {args.user}. /quit to end, /list to see memories.")
     waiting = len(store.pending_for(db, args.user, today))
     if waiting:
@@ -154,11 +159,30 @@ def cmd_chat(db, args):
             continue
         conv["messages"].append({"role": "user", "content": message})
         note = ""
-        if FORGET_TRIGGER.search(message):  # honour a forget in the turn it is said
-            r = pipeline.process(db, conv, force=True)
-            note = (f"\nMemory actions just taken for this message: {r['deleted']} memory(ies) deleted"
-                    f"{', this conversation will not be saved' if 'do_not_save' in r['flags'] else ''}. "
-                    "Tell the user plainly what was done; if nothing was deleted, say nothing matched.")
+        if awaiting_wipe:   # the previous turn asked them to confirm erasing everything
+            awaiting_wipe = False
+            if CONFIRM.search(message):
+                n = pipeline.wipe(db, args.user, conv["conversation_id"])
+                db.commit()
+                note = (f"\nThe user confirmed. All {n} memories about them have just been erased. "
+                        "Tell them plainly that it is done.")
+            else:
+                note = ("\nThe user did not confirm, so nothing was erased. Say so in a few words and "
+                        "do not ask again.")
+        elif FORGET_TRIGGER.search(message):  # honour a forget in the turn it is said
+            # One memory is forgotten at once. Everything is the one request that cannot be
+            # undone and that a misreading would turn into a disaster, so it is confirmed first.
+            r = pipeline.process(db, conv, force=True, hold_wipe=True)
+            count = len(store.live_memories(db, args.user, today))
+            if "wipe_requested" in r["flags"] and count:
+                awaiting_wipe = True
+                note = (f"\nThe user asked to erase everything remembered about them ({count} memories). "
+                        "Nothing has been erased yet. Ask them to confirm with a yes, and say it cannot "
+                        "be undone. Do not say it has been done.")
+            else:
+                note = (f"\nMemory actions just taken for this message: {r['deleted']} memory(ies) deleted"
+                        f"{', this conversation will not be saved' if 'do_not_save' in r['flags'] else ''}. "
+                        "Tell the user plainly what was done; if nothing was deleted, say nothing matched.")
         ctx = retrieve.retrieve(db, args.user, message, today)
         system = "You are a helpful assistant.\n\n" + ctx["block"] + note
         reply = llm.complete_text(system, conv["messages"])
@@ -168,7 +192,7 @@ def cmd_chat(db, args):
     if conv["messages"]:
         with open(CHATS, "a", encoding="utf-8") as f:   # the transcript, so an offer can point at it
             f.write(json.dumps(conv, ensure_ascii=False) + "\n")
-        r = pipeline.process(db, conv, force=True)
+        r = pipeline.process(db, conv, force=True, hold_wipe=True)   # a wipe here was settled in its turn
         print(f"\n[conversation saved to memory: +{r['added']} ~{r['updated']} -{r['deleted']}]")
         if r["offers"]:
             print(f"[{r['offers']} question(s) for you about what to remember: memory pending {args.user}]")

@@ -71,7 +71,7 @@ python -m memory context u2 "What should I eat before a long run?"   # what a ne
 python -m memory delete u2 <id>                      # delete one memory
 python -m memory pending u2                          # questions waiting: sensitive facts not stored without a yes
 python -m memory consent u2 <id> yes                 # answer one (yes or no)
-python -m memory chat u2                             # a minimal chat; "forget that..." works here
+python -m memory chat u2                             # a minimal chat; "forget that..." works here; "forget everything" asks first
 python -m memory events                              # the trace
 ```
 

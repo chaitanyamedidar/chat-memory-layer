@@ -10,11 +10,25 @@ def _ref(conv, i):
     return f"{conv['conversation_id']}.m{i}"
 
 
-def process(db, conv, force=False, consent=None):
+def wipe(db, user_id, conversation_id=None):
+    """Erase everything remembered about a user, and their open offers. Returns the number erased."""
+    memories = store.live_memories(db, user_id, "0000-00-00")   # every row, expired or not
+    for m in memories:
+        store.delete_memory(db, m)
+        store.log(db, "forget", "delete", user_id, conversation_id, m["id"], reason="delete_all")
+    store.clear_pending(db, user_id)
+    return len(memories)
+
+
+def process(db, conv, force=False, consent=None, hold_wipe=False):
     """Run the write path on one conversation. Returns a summary of what happened.
 
     `consent` is an answered offer (a row of the pending table). The conversation is then
     read again only to store what the user agreed to: nothing else in it is touched.
+
+    `hold_wipe` is for a live chat: a request to forget everything is reported in the flags
+    (`wipe_requested`) and not carried out, so the chat can ask the user to confirm first.
+    A conversation processed after it has ended has nobody to ask, and the wipe is done.
     """
     cid, uid = conv["conversation_id"], conv["user_id"]
     today = conv["started_at"][:10]
@@ -70,13 +84,12 @@ def process(db, conv, force=False, consent=None):
         if data["do_not_save"]:
             store.exclude(db, uid, cid, None, "do_not_save")
         if data["delete_all"] and not data["not_owner"]:
-            out["flags"].append("delete_all")
-            for m in memories:
-                store.delete_memory(db, m)
-                store.log(db, "forget", "delete", uid, cid, m["id"], reason="delete_all")
-                out["deleted"] += 1
-            store.clear_pending(db, uid)
-            memories = []
+            if hold_wipe:
+                out["flags"].append("wipe_requested")
+            else:
+                out["flags"].append("delete_all")
+                out["deleted"] += wipe(db, uid, cid)
+                memories = []
 
         if data["forget_unmatched"] and not data["not_owner"]:
             # The user wants something gone that is not stored. It may be what an open offer
