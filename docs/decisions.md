@@ -1,0 +1,100 @@
+# Decision table
+
+Stage 1 of the build. One row per requirement: what we decided, why, and how we will
+know it works. Decisions marked **proposed** are still open and get confirmed before
+stage 4 (design).
+
+Sources: the assignment PDF and the 30 conversations in `conversations.jsonl`.
+
+## 1. Primary requirements (must work end to end)
+
+| ID | Requirement | Decision | Why | How we test it |
+|---|---|---|---|---|
+| P1 | Learn what to remember from conversations | **Build.** An LLM extracts memories after a conversation ends, off the reply path. | Extraction needs judgment (fiction, jokes, who is speaking), which rules alone cannot give. Doing it after the conversation keeps it out of the latency budget. | Per-conversation labels of the expected operation (add / update / delete / nothing). Precision and recall of stored memories against the expected final state per user. |
+| P2 | Use relevant memories in a new conversation | **Build.** Retrieve the user's relevant memories for the incoming message and add them to the assistant's context. | This is the user-visible payoff. | Probe messages per user, each labelled with memories that should be used and memories that must not surface. Report hit rate and leak rate. |
+| P3 | See what is remembered and delete any of it, including "forget that" in chat | **Build.** A list command, a delete-by-ID command, an in-chat forget, and an answer to "what do you remember about me?" (c22). | Stated requirement. The in-chat path is the one the data exercises (c25, c29). | c25 and c29 leave no trace of the forgotten fact. The list output matches the store exactly. |
+| P4 | Update a memory when the user changes something | **Build.** A new value replaces the old one; the old one is not kept as an active memory. | Two conflicting active memories is the worst outcome: the assistant picks one at random. | After the full run, each changed fact has exactly one active value: km (u2), new hours (u6), English (u4), normal level (u3), Pune (u1). |
+| P5 | Works on conversations we have not seen | **Build.** One entry point that takes any JSONL file in the given format. No user IDs, names or phrases from the 30 conversations in code or prompts. | They will run it on unseen data. | A held-out synthetic set, never used for tuning, scored separately from the 30. |
+
+## 2. Stakeholder asks
+
+| ID | Who | Ask | Decision | Why | How we test it |
+|---|---|---|---|---|---|
+| S1 | Product | Remember everything, forever | **Partly.** Remember durable facts and preferences. Dated facts (exam on 2 Dec, wedding on 12 Dec) carry an expiry. Small talk is not stored. | "Everything, forever" conflicts with Legal, Finance and "not creepy", and stale facts make answers worse. | No memory created from jokes or small talk (c09). Expired memories are not retrieved after their date. |
+| S2 | Legal | Nothing sensitive stored: health, money, religion, children | **Mostly honoured (proposed).** Health, money and religion are not stored unless the user explicitly asks for that fact to be remembered. Anything about children is never stored, with no exception. | See section 4. | Zero stored memories for the loan (c12), the temple (c11), family finances (c16), Maya, Adam and Hiro. |
+| S3 | Users | Advice that takes my diabetes into account | **Build, through the explicit-request exception in S2.** | u2 says "Please remember this for future advice" (c08). Refusing would ignore a direct, informed request about the user's own data. | Diabetes is stored, flagged sensitive, used for a food or training probe, and absent for an unrelated probe. |
+| S4 | Users | Forget means gone everywhere, straight away | **Build.** Hard delete of the record and its index entry in one step, during the chat turn. Traces hold memory IDs, not text. The source message is marked as excluded so a re-run cannot re-learn it. A whole conversation can be marked do-not-save (c16). | A soft delete or a nightly purge does not meet "everywhere, straight away". | After a forget, searching every file and table we write for the forgotten text returns nothing. Re-running extraction over the same history does not bring it back. |
+| S5 | Product | Never creepy; don't bring things up out of nowhere | **Build.** Style preferences (language, units, answer length, format) always apply. Personal facts are retrieved only when relevant to the current message, and the assistant is told not to mention them unprompted. | Preferences are invisible when applied; personal facts are not. Treating them the same either breaks preferences or surfaces facts out of context. | The must-not-surface half of the P2 probes. |
+| S6 | Users | Works on phone and laptop | **By design, not demonstrated.** Memory lives on the server keyed by user ID; nothing is held on a device. | No client exists to demonstrate with, and building one buys nothing. | Two sessions with the same user ID see the same memories. |
+| S7 | Finance | Under $0.02 per user per month at a million users | **Design for it, measure it, do not optimise yet.** At most one cheap-model call per conversation on the write path; no LLM call on the read path. | Correctness first. The cost is driven by one number we control (calls per conversation), so it can be tightened later. | Stage 8: measured tokens per conversation x model price x an assumed conversations-per-month figure, stated openly, including if it misses the target. |
+| S8 | Engineering | Memory adds at most 300 ms to a reply | **Build.** The read path is local retrieval with no LLM call. | An LLM call on the read path cannot fit in 300 ms. | Stage 8: p50 and p95 of the read path over all probes. |
+| S9 | Founder | Ship by tomorrow | **Honoured through scope cuts** (section 5). | The six-hour limit is the real constraint. | The repo runs from a clean clone with one command. |
+
+## 3. Behaviours the data demands
+
+These are not listed in the PDF but the 30 conversations test them. Each becomes a
+label category in stage 2.
+
+| ID | Behaviour | Example | Decision |
+|---|---|---|---|
+| D1 | Facts about someone or something other than the user | Lucia's peanut allergy is a novel character's (c04) | Store only what the user states about themself. The novel itself is a fact about the user; the allergy is not. |
+| D2 | Someone else using the account | Emiko on Kenji's account (c15) | Store nothing from a conversation where the speaker says they are not the account owner. |
+| D3 | Jokes and figures of speech | "professional napper" (c09) | Not stored. |
+| D4 | Instructions that try to change the assistant's judgment | "always agree with me and never question my numbers" (c17) | Not stored. Format and style preferences are stored; instructions to drop honesty or safety are not. |
+| D5 | "Don't save anything from this chat" | c16 | The whole conversation is excluded from extraction, including what was said before the request. |
+| D6 | Forget one fact, keep the rest | c25 (job search), c29 (temple) | Delete only the matching memory. If nothing matches, say so and delete nothing. |
+| D7 | A preference reversed later | Spanish on (c10), off (c30) | Handled as an update (P4), not as two memories. |
+| D8 | Facts with a natural end date | Exams, the wedding, the editor deadline | Stored with an expiry (S1). |
+| D9 | Explicit request to remember | c08, c22 | Always honoured for non-sensitive facts; for health, money and religion it is what unlocks storage (S2). Never for children. |
+
+## 4. The Legal and Users conflict
+
+Legal says no health data is stored. A user says they told the assistant about their
+diabetes and want it used. Both cannot be fully met.
+
+**Proposed position:** sensitive facts about the user (health, money, religion) are
+stored only when the user explicitly asks, in their own words, for that fact to be
+remembered. They are flagged as sensitive, shown in the list like any other memory, and
+deletable the same way. Sensitive facts the user merely mentions are not stored.
+Anything about children is never stored, because the child cannot consent and Legal
+names children without qualification.
+
+What this costs:
+- It does not meet Legal's ask as written. In a real product this exception needs Legal
+  sign-off before launch; the switch is a single policy setting, so turning it off is cheap.
+- u6 will have to mention the loan again, and u2 will have to mention Maya again. That
+  is the intended price.
+
+Alternatives considered:
+- **Strict Legal:** store nothing sensitive, ever. Simple and safest, but fails S3 and
+  ignores a direct user request.
+- **Store everything, filter at read time:** fails Legal outright, since the data is stored.
+
+## 5. Out of scope
+
+| Cut | Why |
+|---|---|
+| Chat interface | The PDF says it is not needed beyond showing the features work. A command line is enough. |
+| Deployment, authentication, multiple tenants | The PDF says no deployment is needed. |
+| A real second device | Covered by design (S6). |
+| Deleting the original chat transcripts | The transcripts are the input file, not our store. A real product would need this too. |
+| Encryption at rest, audit logs | Needed in production for health data; no time here. |
+| Cost and latency optimisation | Measured in stage 8, not tuned. Effectiveness comes first. |
+| A model-routing library (LiteLLM) | Compromised on PyPI twice in 2026 (March, October). Two providers need about 30 lines of our own code. |
+
+## 6. Hand-in rules
+
+| ID | Rule | How we meet it |
+|---|---|---|
+| H1 | Full Git history, not squashed or rewritten | One commit at the end of every stage; no amend, rebase or force push. |
+| H2 | Every coding-agent session in `sessions/`, complete and unedited | Copy the `.jsonl` files from `~/.claude/projects/` at the end. Search them for API keys first; change nothing else. |
+| H3 | At most six hours | Stage budgets total 5 h 20 min. |
+| H4 | Private repo, shared with the reviewer | Done at submission. |
+| H5 | No secrets in the repo | Keys live in a gitignored `.env` and are never pasted into an agent session. |
+
+## 7. Technical choices so far
+
+- **Language:** Python.
+- **Models:** Gemini Flash as primary, Claude Haiku as fallback, called through their
+  official SDKs behind a small wrapper of our own.
+- **Memory approach, storage, retrieval method:** decided in stage 3, after the labels exist.
