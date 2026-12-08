@@ -98,7 +98,9 @@ help. For "Plays the cello": "music, instruments, practice routines, concerts, g
 - sens: the sensitivity of what the text says.
     H  health: conditions, diagnoses, medication, injuries, symptoms, mental health. A dietary \
 choice is not health unless it is medical.
-    M  money: income, rates they charge, debts, loans, rent, savings, insurance, financial difficulty.
+    M  money: income, rates they charge, debts, loans, rent, savings, insurance, financial difficulty. \
+An award, prize, scholarship or similar recognition is an achievement, not money: tag it 0 and say \
+only that they received it. Leave any amount, and what it pays for, out of the text and the hint.
     R  religion: belief, practice, place of worship.
     C  anything about a person under 18, whoever's child it is: name, age, school, health, habits, \
 or the fact that a specific child exists.
