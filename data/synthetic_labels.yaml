@@ -1,6 +1,6 @@
 # Labels for synthetic.jsonl  (19 held-out conversations, 4 users, in time order)
 #
-# STATUS: proposed labels, drafted from docs/decisions.md. Awaiting review.
+# STATUS: reviewed and approved. Drafted from docs/decisions.md, then corrected in review.
 #
 # Fill in the `labels:` block under each conversation and the `users:` block at the
 # end. Message text is copied from the source and must not

@@ -123,4 +123,86 @@ Alternatives considered:
 - **Language:** Python.
 - **Models:** Gemini Flash as primary, Claude Haiku as fallback, called through their
   official SDKs behind a small wrapper of our own.
-- **Memory approach, storage, retrieval method:** decided in stage 3, after the labels exist.
+- **Memory approach, storage, retrieval method:** section 8.
+## 8. Memory approach
+
+Stage 3. Four approaches compared against the decisions above and the labelled data.
+
+### The candidates
+
+- **A. Raw conversation retrieval.** Store every message, embed it, and retrieve the
+  closest chunks at read time. No model call on the write path.
+- **B. One profile document per user.** A model rewrites a free-text profile after each
+  conversation; the whole profile goes into every prompt.
+- **C. Atomic memory records.** A model reads each conversation alongside the user's
+  existing memories and emits operations (add, update, delete, nothing) on small,
+  separately stored records. Each record has an ID, a kind, a sensitivity tag, an expiry
+  and the messages it came from.
+- **D. Knowledge graph.** Entities and time-stamped relations, extracted and merged by
+  several model calls per conversation.
+
+### How they fare
+
+| Need (decision row) | A. Raw retrieval | B. Profile document | C. Atomic records | D. Graph |
+|---|---|---|---|---|
+| Skip fiction, jokes, moods, other speakers (D1 to D4) | Fails: stores everything | Possible | Possible | Possible |
+| Nothing sensitive stored; minimise (S2) | Fails: the raw text is the store | Depends on the model alone | Model proposes, code enforces by tag | Model proposes, code enforces |
+| Update leaves one active value (P4) | Fails: old and new both retrieved | Works, by rewriting | Works: the new record replaces the old by ID | Works |
+| Delete by ID; "forget that" (P3) | Hard: a fact is spread across chunks | Weak: nothing to point an ID at | Works: delete one row | Works, with edge clean-up |
+| Gone everywhere, straight away (S4) | Hard to prove | Not provable: a model rewrite is the delete | Provable: one transaction, then search for the text | Provable, more places to clean |
+| Do-not-save; no re-learning (D5) | Needs chunk exclusion | No link back to the source | Record keeps its source messages, so exclusion is exact | Same as C |
+| Show what is remembered (P3) | Shows raw chat, not memories | Shows the document | Shows a list of records | Needs flattening |
+| Expiry of dated facts (S1, D8) | No | Model must remember to prune | A date field, checked in code | A date field |
+| Only relevant facts surface (S5) | Similarity only | Fails: everything is always in the prompt | Per-record relevance; style preferences always on | Works |
+| 300 ms read path (S8) | Query embedding needed | Fastest: no retrieval | Local lookup over one user's records | Graph traversal |
+| Cost (S7) | Lowest write cost | One call per conversation | One call per conversation | Several calls per conversation |
+| Build time (S9) | Low | Low | Medium | High |
+
+### Choice: C, atomic memory records
+
+It is the only candidate where the three hardest asks are enforced by code and not left
+to a model's goodwill:
+
+- **Forget** is a row delete, so "gone everywhere" can be tested by searching for the text.
+- **The sensitive-data policy** is a check on a tag, so Legal's switch is a setting.
+- **Update** replaces a record by ID, so two conflicting values cannot both be active.
+
+B is the closest rival and would be quicker to build. It loses because its delete and its
+policy are both "ask a model to rewrite the document without that part", which cannot be
+verified, and because every memory is in every prompt, which is the "creepy" case. A
+fails Legal outright. D solves a problem this data does not have (multi-hop relations)
+at several times the cost.
+
+What C costs: extraction quality depends on one model call per conversation, and it
+needs a retrieval step that B does not.
+
+### Choices that follow from it
+
+- **Two tiers on the read path**, matching the `use` label. Style preferences (`ALW`)
+  are always applied. Everything else (`REL`) is retrieved only when relevant to the
+  current message, with a threshold, so an unrelated question gets none.
+- **Relevance by local embeddings, not keywords.** The probes need meaning ("dinner
+  recipe" must find "is vegetarian"), which keyword search misses. A hosted embedding
+  call would spend most of the 300 ms on the network, so the model runs locally.
+- **Relevance hints written at extraction time.** The extraction call also writes a
+  short "relevant when" line per memory (for example, "recipes, meal plans, eating
+  out"), and that is what gets embedded. The expensive thinking happens on the write
+  path, where latency does not matter.
+- **SQLite, one row per memory, embedding in the same row.** Deleting the row deletes
+  the vector with it. No vector database: one user has tens of memories, so a full scan
+  is faster than any index.
+- **The model tags, the code decides.** Extraction returns each candidate with its kind,
+  sensitivity and whether the user explicitly asked. Policy (S2), expiry (S1) and
+  do-not-save (D5) are applied in code after the call, and every rejection is logged
+  with its reason.
+- **One extraction call per conversation**, run when the conversation ends. Forget and
+  do-not-save are the exception: they take effect in the turn they are said.
+
+### Risks to check in the build
+
+- The model tags a sensitive fact as not sensitive and it passes the policy check. A
+  second, independent check is the planned fix if the evals show it.
+- Short memory texts make similarity scores noisy, so the relevance threshold may not
+  separate "use" from "hide" cleanly. The probes will show this.
+- A forget whose wording differs from the stored text (c29: "temple" against
+  "volunteers on Saturdays") has to match by meaning.
