@@ -121,7 +121,7 @@ Alternatives considered:
 ## 7. Technical choices so far
 
 - **Language:** Python.
-- **Models:** Gemini Flash as primary, Claude Haiku as fallback, called through their
+- **Models:** Claude Haiku as primary, Gemini Flash as fallback, called through their
   official SDKs behind a small wrapper of our own.
 - **Memory approach, storage, retrieval method:** section 8.
 ## 8. Memory approach
@@ -184,8 +184,9 @@ needs a retrieval step that B does not.
 - **Hybrid relevance: local embeddings plus a keyword boost.** The probes need meaning
   ("dinner recipe" must find "is vegetarian"), which keyword search misses. Embeddings
   in turn are weak on names and rare terms ("Kavya", "Mare Street"), so an exact match
-  on such a term adds to the score. A hosted embedding call would spend most of the
-  300 ms on the network, so the model runs locally.
+  on such a term adds to the score. Since stage 6 a match on a term of the memory's
+  hint also adds to it (see the next point). A hosted embedding call would spend most
+  of the 300 ms on the network, so the model runs locally.
 - **Relevance hints written at extraction time.** The extraction call also writes a
   short "relevant when" line per memory (for example, "recipes, meal plans, eating
   out"). The fact and its hint are embedded together as one text. The expensive

@@ -93,9 +93,10 @@ already processed is skipped.
    with its embedding. Expired rows of that user are removed at the same time.
 5. **Log** one event per operation and per rejection.
 
-**Model routing.** Gemini Flash first. On an error, a timeout or JSON that does not
-match the schema, retry once, then call Claude Haiku. A rate limit or an overloaded
-response skips the retry and goes straight to Claude. If both fail, the conversation
+**Model routing.** Claude Haiku first. On an error, a timeout or JSON that does not
+match the schema, retry once, then call Gemini Flash. A rate limit or an overloaded
+response skips the retry and goes straight to the fallback. (The original plan had Gemini
+first; it was returning "overloaded" on every call during the build, so the order was swapped.) If both fail, the conversation
 is marked failed and nothing is stored: it fails closed.
 
 **Minimisation** (S2) happens inside the extraction call: the prompt tells the model to
@@ -113,7 +114,12 @@ conversation. No model call.
    - Embed the message with the local model; take the cosine similarity with the
      memory's embedding.
    - Add a keyword boost when the message shares a name or rare term with the memory's
-     text. Common words do not count.
+     text, or a term with its hint. Common words do not count, and words are compared
+     by stem ("running" matches "run"). The hint terms were added in stage 6: a memory
+     whose fact is far from everyday wording stayed below the threshold even with a
+     good hint, because the fact dominates the combined embedding (measured: the
+     diabetes memory scored 0.13 against a question about eating before a run; its
+     hint alone scored 0.38).
    - Keep memories above a threshold, at most five. Sensitive memories (`H`, `M`, `R`)
      need a higher score (S5): the diabetes memory should appear for a meal question
      and not for a laptop question.
@@ -177,7 +183,7 @@ could survive, which is why it is not part of the normal trace.
 ```
 memory/
   store.py      SQLite: memories, exclusions, events
-  llm.py        Gemini first, Claude as fallback
+  llm.py        Claude first, Gemini as fallback
   extract.py    the extraction prompt and its JSON schema
   policy.py     the checks in section 3, the keyword list, the settings
   embed.py      local embedding model
@@ -191,8 +197,9 @@ memory/
 | Setting | Default | Controls |
 |---|---|---|
 | Allow sensitive on explicit ask | on | The exception in S2. Off gives strict Legal. |
-| Relevance threshold | tuned on the 30 conversations | Read path, step 3. |
-| Sensitive threshold | higher than the above | Read path, step 3. |
+| Relevance threshold | 0.25, tuned on the 30 conversations | Read path, step 3. |
+| Sensitive threshold | 0.32 | Read path, step 3. |
+| Keyword boost | 0.20 | Read path, step 3. |
 | Maximum facts per message | 5 | Read path, step 3. |
 
 ## 10. How results are scored
@@ -208,10 +215,21 @@ label word for word ("Volunteers every Saturday" against "Volunteers on Saturday
   a threshold is a match; an expected memory with no pair is a miss; a stored memory
   with no pair is an extra.
 - **Things that must not be stored** (`skip`): a stored memory close in meaning to a
-  skip entry is a leak. For sensitive and child entries the keyword list is run over the
-  stored text as a second, independent check.
-- **Updates and deletes:** judged on the final state. The old value must have no match
-  and the new one must have exactly one.
+  skip entry (similarity 0.60 or more), and not itself an expected memory, is a leak.
+  For the critical categories (sensitive, child, do-not-save, other speaker) there is a
+  second, independent check: the distinctive words of the skip label, minus the words
+  of that user's expected memories, are searched for in the stored text. This catches
+  a minimised memory that kept the sensitive word. The first version of this check used
+  every word of the label and the hint and reported six false leaks on generic words
+  ("medication", "volunteering"); the hint is now checked only for memories that are
+  not tagged sensitive.
+- **Updates:** a small model call judges whether the stored memory states the new
+  value, the old one, both or neither. Embedding similarity could not do this: "works
+  9 to 5" and "works 10 to 6" are nearly the same vector.
+- **Deletes:** judged on the final state; the deleted memory must have no match.
+- **Forget residue:** each removed text is searched for, as bytes, in the database file.
+- **The scorer is itself tested**: four leaks planted in a stored run (a religion, a
+  loan, a joke, a child named only in the hint) are all reported.
 - **Probes:** `use` and `hide` name memories by label text, so they are first resolved
   to stored memories by the same pairing, then compared with what the read path returned.
 - Borderline pairs near the threshold are listed in the report for a human to check,

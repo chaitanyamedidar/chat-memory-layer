@@ -28,7 +28,7 @@ ALLOW_SENSITIVE_ON_ASK = True
 # --- Read path (design.md, section 4) --------------------------------------
 REL_THRESHOLD = 0.25      # minimum score for an ordinary memory to be used
 SENS_THRESHOLD = 0.32     # higher bar for health, money and religion
-KEYWORD_BOOST = 0.15      # added when the message shares a name or rare term
+KEYWORD_BOOST = 0.20      # added when the message shares a name, a rare term or a hint term
 MAX_FACTS = 5
 
 # --- Write path -------------------------------------------------------------
@@ -38,7 +38,7 @@ DUP_THRESHOLD = 0.90      # an add this close to an existing memory is a duplica
 EMBED_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 # Tried in this order. MEMORY_PROVIDERS=claude pins one provider, which keeps an
 # evaluation run on a single model.
-PROVIDERS = os.environ.get("MEMORY_PROVIDERS", "gemini,claude").split(",")
+PROVIDERS = os.environ.get("MEMORY_PROVIDERS", "claude,gemini").split(",")
 GEMINI_MODEL = "gemini-3.8-flash"
 CLAUDE_MODEL = "claude-haiku-5-5"
 EXTRACT_EFFORT = "medium"

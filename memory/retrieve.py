@@ -22,23 +22,47 @@ answers answer reply replies prefers prefer relevant leave left going plans plan
 """.split())
 
 
+def stem(word):
+    """A light stemmer: plurals, -ing and -ed. Enough to match run/running, meal/meals."""
+    w = word.lower()
+    if w.endswith("ies") and len(w) > 4:
+        w = w[:-3] + "y"
+    elif w.endswith("es") and w[:-2].endswith(("s", "x", "z", "ch", "sh")):
+        w = w[:-2]
+    elif w.endswith("s") and not w.endswith("ss") and len(w) > 3:
+        w = w[:-1]
+    for suffix in ("ing", "ed"):
+        if w.endswith(suffix) and len(w) - len(suffix) >= 3:
+            w = w[: -len(suffix)]
+            if len(w) > 3 and w[-1] == w[-2] and w[-1] not in "aeiou":
+                w = w[:-1]
+            break
+    return w
+
+
 def _terms(text):
-    return {w.lower().rstrip("s") for w in _WORD.findall(text)} - _STOP
+    return {stem(w) for w in _WORD.findall(text) if w.lower() not in _STOP}
 
 
 def _names(text):
     """Capitalised words that are not the first word: a cheap test for proper nouns."""
     words = _WORD.findall(text)
-    return {w.lower().rstrip("s") for w in words[1:] if w[0].isupper()}
+    return {stem(w) for w in words[1:] if w[0].isupper()}
 
 
 def _boost_terms(memories):
-    """Per memory: its names, plus terms no other memory of this user contains."""
+    """Per memory, the terms that earn a keyword boost when the message contains them:
+    its names, terms no other memory of this user contains, and the terms of its hint.
+
+    The hint terms matter most for a memory whose fact is far from everyday wording.
+    "Has type 2 diabetes" scores 0.13 against "what should I eat before my long run?"
+    even with a hint about meals and running, because the fact dominates the embedding."""
     terms = [_terms(m["text"]) for m in memories]
     out = []
     for i, m in enumerate(memories):
         others = set().union(*(t for j, t in enumerate(terms) if j != i)) if len(terms) > 1 else set()
-        out.append(_names(m["text"]) | {t for t in terms[i] - others if len(t) >= 4})
+        rare = {t for t in terms[i] - others if len(t) >= 4}
+        out.append(_names(m["text"]) | rare | _terms(m["hint"]))
     return out
 
 

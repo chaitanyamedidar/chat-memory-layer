@@ -73,6 +73,11 @@ def cmd_events(db, args):
         print("  ".join(str(f) for f in fields if f))
 
 
+def cmd_eval(db, args):
+    from . import evaluate
+    evaluate.run(args.data, args.labels, args.name, reuse=args.reuse)
+
+
 def cmd_chat(db, args):
     """A minimal chat to show the pieces working together. Type /quit to end."""
     now = datetime.now().astimezone()
@@ -143,6 +148,13 @@ def main(argv=None):
     s = sub.add_parser("chat", help="a minimal chat that reads and writes memory")
     s.add_argument("user")
     s.set_defaults(fn=cmd_chat)
+
+    s = sub.add_parser("eval", help="run the write path over a labelled file and score it")
+    s.add_argument("--data", required=True)
+    s.add_argument("--labels", required=True)
+    s.add_argument("--name", required=True, help="names the run and its report")
+    s.add_argument("--reuse", action="store_true", help="score the last run again without calling the model")
+    s.set_defaults(fn=cmd_eval)
 
     s = sub.add_parser("events", help="show the most recent trace rows")
     s.add_argument("-n", type=int, default=40)

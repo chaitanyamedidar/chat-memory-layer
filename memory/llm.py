@@ -1,6 +1,6 @@
 """Model calls behind one small wrapper: try each provider in order, fail closed.
 
-Order is set in config.PROVIDERS (Gemini Flash first, Claude Haiku as fallback).
+Order is set in config.PROVIDERS (Claude Haiku first, Gemini Flash as fallback).
 Both go through their official SDKs; no routing library.
 """
 import json

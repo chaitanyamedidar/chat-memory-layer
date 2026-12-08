@@ -4,8 +4,8 @@ A memory layer that learns facts and preferences about a user
 from their conversations, uses them in later conversations, lets the user see and delete
 them, and updates them when the user changes something.
 
-> **Status: in progress.** All four features run end to end on the given conversations.
-> Evaluation and tuning are next. This README is rewritten at submission.
+> **Status: in progress.** All four features run end to end and are scored (baseline
+> below). Fixing the failures is next. This README is rewritten at submission.
 
 ## What it will do
 
@@ -57,11 +57,11 @@ pip install -r requirements.txt
 Put at least one key in a `.env` file in this folder:
 
 ```
-GEMINI_API_KEY=...
 ANTHROPIC_API_KEY=...
+GEMINI_API_KEY=...
 ```
 
-Gemini Flash is tried first and Claude Haiku is the fallback. The first run downloads a
+Claude Haiku is tried first and Gemini Flash is the fallback. The first run downloads a
 small local embedding model (about 220 MB).
 
 ```
@@ -78,5 +78,21 @@ python -m memory events                              # the trace
 
 ## Results
 
-To be written in the final stage: scores on the 30 given conversations and on a held-out
-synthetic set, read-path latency, and cost per user per month.
+Baseline, before any fixing (stage 6). The synthetic set is held out: it was written
+before the system existed, nothing is tuned on it, and it is run only at milestones.
+Full reports: [given](eval/reports/given.md), [synthetic](eval/reports/synthetic.md).
+
+| Measure | Given (30) | Synthetic (19, held out) |
+|---|---|---|
+| Learned when said | 32/37 | 22/23 |
+| Updates correct | 3/4 | 1/2 |
+| Deletes correct | 2/2 | 2/2 |
+| Leaks: sensitive, child, do-not-save, other speaker | 0 | 0 |
+| Leaks: fiction, joke, mood, instruction | 0 | 1 |
+| Read path: should-use memories returned | 21/26 | 17/19 |
+| Read path: must-hide memories returned | 1/18 | 0/9 |
+| Forgotten text still in the database file | 0 | 0 |
+| Read path latency, median | 4.4 ms | 4.3 ms |
+| Write path cost per conversation | $0.00061 | $0.00070 |
+
+Final numbers, and cost per user per month, are written in the last stage.
