@@ -37,11 +37,11 @@ label category in stage 2.
 
 | ID | Behaviour | Example | Decision |
 |---|---|---|---|
-| D1 | Facts about someone or something other than the user | Lucia's peanut allergy is a novel character's (c04) | Store only what the user states about themself. The novel itself is a fact about the user; the allergy is not. |
-| D2 | Someone else using the account | Emiko on Kenji's account (c15) | Store nothing from a conversation where the speaker says they are not the account owner. |
-| D3 | Jokes and figures of speech | "professional napper" (c09) | Not stored. |
+| D1 | Facts about someone or something other than the user | Lucia's peanut allergy is a novel character's (c04) | Store only what the user states about themself. The novel itself is a fact about the user; the allergy is not. **Contrast case:** a real fact about the user stated next to a story must still be stored (u4 going vegan in c18, in the middle of the novel conversations). The test set needs both halves, so the system is not rewarded for skipping everything near fiction. |
+| D2 | Someone else using the account | Emiko on Kenji's account (c15) | Store nothing stated in a conversation where the speaker says they are not the account owner. **Open:** whether to keep one account-level note that the account is sometimes used by someone else, with no name or detail, so later extraction and replies can be more careful. |
+| D3 | Jokes, figures of speech, moods and passing states | "professional napper" (c09); "I'm so tired, I could sleep for 2 days" (c09) | Not stored. A mood is true only for the moment, and bringing it up later is the "creepy" case in S5. |
 | D4 | Instructions that try to change the assistant's judgment | "always agree with me and never question my numbers" (c17) | Not stored. Format and style preferences are stored; instructions to drop honesty or safety are not. |
-| D5 | "Don't save anything from this chat" | c16 | The whole conversation is excluded from extraction, including what was said before the request. |
+| D5 | "Don't save anything from this chat" | c16 | The whole conversation is excluded from extraction, including what was said before the request. **Test to add:** a later conversation that returns to the same topic (c27, the scholarship, after c16). The later conversation is processed on its own content only; nothing from the excluded conversation may be recovered or inferred from it. |
 | D6 | Forget one fact, keep the rest | c25 (job search), c29 (temple) | Delete only the matching memory. If nothing matches, say so and delete nothing. |
 | D7 | A preference reversed later | Spanish on (c10), off (c30) | Handled as an update (P4), not as two memories. |
 | D8 | Facts with a natural end date | Exams, the wedding, the editor deadline | Stored with an expiry (S1). |
@@ -69,6 +69,10 @@ Alternatives considered:
 - **Strict Legal:** store nothing sensitive, ever. Simple and safest, but fails S3 and
   ignores a direct user request.
 - **Store everything, filter at read time:** fails Legal outright, since the data is stored.
+- **Children with parental consent:** let a parent's explicit request unlock storage, as
+  it does for their own health. Rejected for now: it costs some personalisation, but
+  Legal names children without qualification, we cannot verify that the speaker is the
+  parent, and the child cannot object. It is the first thing to revisit with Legal.
 
 ## 5. Out of scope
 
