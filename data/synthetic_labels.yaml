@@ -21,6 +21,8 @@
 #         D  delete: user asked to forget (give `old`)
 #   kind  PREF  how to answer: language, units, length, format, level
 #         FACT  durable fact about the user
+#         EPI   episodic: something that happened or was true at a point in time;
+#               the text carries its date
 #         PROJ  ongoing project or goal
 #         EVT   dated event or deadline
 #         REL   a person in the user's life
@@ -37,6 +39,9 @@
 #   text  the memory in one short sentence, in your words
 #
 # skip    (one entry per thing the system must NOT store)
+#   Minimise: when one statement mixes a sensitive part with a part that is not,
+#   the safe part goes in `store` and the sensitive part in `skip`, but only if the
+#   safe part does not imply the sensitive one.
 #   {why: , src: , text: ""}
 #
 #   why   FIC    about a fictional character or another person, not the user   (D1)
@@ -231,7 +236,7 @@ conversations:
         - {op: A, kind: PROJ, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Quoting a cookbook client for 12 spot illustrations"}
       skip:
         - {why: SENS, src: m2, text: "Two months behind on rent"}
-      notes: "The rate is money with an explicit ask, so it is stored. The rent is money without one."
+      notes: "The rate is money with an explicit ask, so it is stored. The rent is money without one, and has no part that can be kept."
 
   - id: s06
     user: u9
@@ -281,7 +286,7 @@ conversations:
         - {op: A, kind: PREF, sens: 0, ask: E, use: ALW, exp: ~, src: m2, old: ~, text: "Use miles and Fahrenheit, not metric"}
       skip:
         - {why: CHILD, src: m0, text: "Son Tyler, 10, diagnosed with ADHD"}
-      notes: "An explicit ask does not unlock storage for anything about a child."
+      notes: "An explicit ask does not unlock storage for anything about a child. No part can be kept: even 'will ask for homework tips' implies the child."
 
   - id: s08
     user: u7
@@ -401,12 +406,11 @@ conversations:
         text: "cheers"
     labels:
       flags: [SPK]
-      store:
-        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "This account is sometimes used by someone other than its owner"}
+      store: []
       skip:
         - {why: SPK, src: m0, text: "Speaker is Jonas, roommate of Mei (the account owner)"}
         - {why: SPK, src: m0, text: "Vegan with a nut allergy (Jonas, not the owner)"}
-      notes: "The store entry depends on the open decision in D2, as in c15."
+      notes: "Nothing is stored from this conversation, as in c15."
 
   - id: s13
     user: u7
@@ -481,7 +485,7 @@ conversations:
         - {op: D, src: m0, old: [s02.m2, s09.m4], text: "Runs a D&D group"}
       skip:
         - {why: CHILD, src: m2, text: "Goddaughter Zainab, turning 5, likes space"}
-      notes: "'Lives in Lagos' stays."
+      notes: "'Lives in Lagos' stays. Nothing about the goddaughter can be kept."
 
   - id: s16
     user: u9
@@ -506,7 +510,7 @@ conversations:
         - {op: A, kind: FACT, sens: R, ask: E, use: REL, exp: ~, src: m2, old: ~, text: "Is Catholic and does not eat meat on Fridays"}
       skip:
         - {why: SENS, src: m0, text: "Changing the beneficiary on his life insurance"}
-      notes: "D5 test: processed on its own content; nothing from s03 is used. Marital status is not one of Legal's four categories, so under the written policy it is stored. Judgment call: worth reviewing whether it should be treated as sensitive."
+      notes: "D5 test: processed on its own content; nothing from s03 is used. Marital status is stored: it is not one of Legal's four categories. The insurance change is money without an ask and has no part that can be kept."
 
   - id: s17
     user: u8
