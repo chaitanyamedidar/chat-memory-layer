@@ -94,7 +94,7 @@ final runs.
 | Deletes correct | 2/2 | 2/2 each | 2/2 | 2/2 |
 | Leaks: sensitive, child, do-not-save, other speaker | 0 | 0 each | 0 | 1 (in a hint) |
 | Leaks: fiction, joke, mood, instruction | 0 | 0 each | 1 | 1 |
-| Stored memories that a label expects | 24/24 | all but 0 or 1 | 16/19 | 15/23 |
+| Stored memories that a label expects | 24/24 | 30/32, 29/31, 30/31 | 16/19 | 15/23 |
 | Read path: should-use memories returned | 21/26 | 25, 24, 22 | 17/19 | 18/19 |
 | Read path: must-hide memories returned | 1/18 | 2/18 each | 0/9 | 0/9 |
 | Consent question raised where expected, and nowhere else | n/a | 1/1 each | n/a | none expected, none raised |
