@@ -3,7 +3,7 @@
 # STATUS: proposed labels, drafted from docs/decisions.md. Awaiting review.
 #
 # Fill in the `labels:` block under each conversation and the `users:` block at the
-# end. Nothing is pre-filled. Message text is copied from the source and must not
+# end. Message text is copied from the source and must not
 # be edited.
 #
 # ---------------------------------------------------------------------------
