@@ -386,3 +386,43 @@ and did not carry over cleanly:
 The consent path was not exercised by the held-out set: no conversation in it has a
 sensitive constraint said without an ask, and no question was raised, which is the
 correct count.
+
+## 12. Two fixes from the held-out run, and a regression check
+
+Findings 1 and 2 of section 11 were fixed as general rules. From this point a synthetic
+run is a regression check, not a blind score: the set has informed a change.
+
+| Finding | Change | Result on the re-run |
+|---|---|---|
+| An explicit rate lost its amount | The "no amount" sentence now says it is for awards only, and that any other money fact keeps the figures the user gave | Fixed: "$60 an hour" is stored again; learned 22/23 |
+| A hint named a sensitive topic | First: the hint of a safe part must stay off the sensitive part. Then, since the memory in question is an ordinary fact and not a safe part: the hint must not say more than the text does | Not fixed. Under both wordings the divorce memory's hint still lists "beneficiaries" and "wills" |
+
+Why the hint was left there. Two rule wordings did not move it, and a third would be
+fitting the prompt to one held-out conversation. The model treats wills and
+beneficiaries as ordinary topics for a divorce, which they are; the scorer counts the
+word because the user's unsaved statement was about a beneficiary. The count stays at
+one critical leak. The fix that would settle it by construction is to write hints in a
+separate step that sees only the memory text, so that nothing else from the conversation
+can enter a hint. It costs a second model call per conversation and was not built.
+
+Also not fixed, as decided: the old city left behind after a move, the extra memories
+that "one fact per memory" produces (16 of 26 stored are expected on the re-run), and
+"eats meat" stored after "I used to be vegetarian".
+
+Two scorer errors found on these runs and corrected:
+
+- A delete was reported as failed because a different expected memory ("is a product
+  designer with 6 years of experience") resembled the deleted one ("looking for
+  product designer roles"). The delete had worked. A leftover now counts only when it
+  is not closer to another expected memory.
+- "life", from "life insurance", matched the hint "life on the road" and was reported
+  as a critical leak. It is now in the scorer's list of words too common to count.
+
+Given set on the final code, three runs: learned 36, 37, 37 of 37; updates 3/4, 4/4,
+4/4; deletes 2/2; no leaks; consent 1/1; replies 4/4 and 1/1. The one failed update is
+the level-of-explanation preference again, stored at 0.54 similarity to its label, just
+under the 0.55 match threshold.
+
+The reports of intermediate rounds (`given_s7a`, `given_s7c1..3`, `given_s7e1..3`) were
+removed from the tree to leave baseline and final side by side; they remain in the Git
+history.

@@ -29,7 +29,7 @@ PRICES = {"claude-haiku-5-5": (0.10, 0.50)}
 _WORD = re.compile(r"[^\W\d_]{4,}", re.UNICODE)
 _STOP = retrieve._STOP | set("user users after before with from that this their there about wants "
                              "asked stored inside request restated true longer same conversation "
-                             "able next different taken very current could would".split())
+                             "able next different taken very current could would life".split())
 T_LEAK = 0.60             # a stored memory this close to a must-not-store label says the same thing
 
 JUDGE_SCHEMA = {
@@ -251,7 +251,10 @@ def score(convs, labels, snaps, db_path):
             else:
                 target = old_text(e["old"], e["text"]) or e["text"]
                 sims = sim.matrix([target], texts)[0] if texts else []
-                left = [t for t, s in zip(texts, sims) if s >= max(T_MATCH, 0.7)]
+                others = [t for t in expected_texts[uid] if t != target]
+                rival = sim.matrix(texts, others).max(axis=1) if texts and others else [0.0] * len(texts)
+                # still stored: close to the deleted memory, and not closer to another expected one
+                left = [t for t, s, r in zip(texts, sims, rival) if s >= max(T_MATCH, 0.7) and r <= s]
                 ok = not left
             R["delete"].append({"conv": cid, "expected": e["text"], "ok": ok, "left": left})
 

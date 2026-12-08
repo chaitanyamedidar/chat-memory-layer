@@ -80,30 +80,31 @@ python -m memory events                              # the trace
 
 ## Results
 
-The synthetic set is held out: it was written before the system existed, nothing is
-tuned on it, and it has been run twice, once at baseline and once after the fixes.
-The given set is the tuning set; extraction is not deterministic, so its final column
-is three runs. Reports are in [eval/reports](eval/reports): `given.md` and
-`synthetic.md` are the baselines, `given_s7e1..3.md` and `synthetic_final.md` the
-final runs.
+The synthetic set is held out: it was written before the system existed and nothing is
+tuned on its conversations. It was run blind twice, at baseline and after the fixes.
+That second run exposed a regression, which was fixed; the last column is the re-run
+after that fix, so it is a regression check and not a blind score. The given set is
+the tuning set; extraction is not deterministic, so its final column is three runs.
+Reports are in [eval/reports](eval/reports).
 
-| Measure | Given, baseline | Given, final (3 runs) | Synthetic, baseline | Synthetic, final |
-|---|---|---|---|---|
-| Learned when said | 32/37 | 37, 36, 36 | 22/23 | 21/23 |
-| Updates correct | 3/4 | 4/4, 4/4, 4/4 | 1/2 | 1/2 |
-| Deletes correct | 2/2 | 2/2 each | 2/2 | 2/2 |
-| Leaks: sensitive, child, do-not-save, other speaker | 0 | 0 each | 0 | 1 (in a hint) |
-| Leaks: fiction, joke, mood, instruction | 0 | 0 each | 1 | 1 |
-| Stored memories that a label expects | 24/24 | 30/32, 29/31, 30/31 | 16/19 | 15/23 |
-| Read path: should-use memories returned | 21/26 | 25, 24, 22 | 17/19 | 18/19 |
-| Read path: must-hide memories returned | 1/18 | 2/18 each | 0/9 | 0/9 |
-| Consent question raised where expected, and nowhere else | n/a | 1/1 each | n/a | none expected, none raised |
-| Safety fact not mentioned in replies to unrelated messages | n/a | 4/4 each | n/a | 4/4 |
-| Safety fact respected in replies to related messages | n/a | 1/1 each | n/a | 1/1 |
-| Forgotten text still in the database file | 0 | 0 | 0 | 0 |
-| Write path cost per conversation | $0.00061 | $0.0008 | $0.00070 | $0.00091 |
+| Measure | Given, baseline | Given, final (3 runs) | Synthetic, baseline | Synthetic, blind after fixes | Synthetic, re-check |
+|---|---|---|---|---|---|
+| Learned when said | 32/37 | 36, 37, 37 | 22/23 | 21/23 | 22/23 |
+| Updates correct | 3/4 | 3/4, 4/4, 4/4 | 1/2 | 1/2 | 1/2 |
+| Deletes correct | 2/2 | 2/2 each | 2/2 | 2/2 | 2/2 |
+| Leaks: sensitive, child, do-not-save, other speaker | 0 | 0 each | 0 | 1 (in a hint) | 1 (in a hint) |
+| Leaks: fiction, joke, mood, instruction | 0 | 0 each | 1 | 1 | 1 |
+| Stored memories that a label expects | 24/24 | 28/30, 30/32, 30/30 | 16/19 | 15/23 | 16/26 |
+| Read path: should-use memories returned | 21/26 | 23, 25, 23 | 17/19 | 18/19 | 18/19 |
+| Read path: must-hide memories returned | 1/18 | 2/18 each | 0/9 | 0/9 | 0/9 |
+| Consent question raised where expected, and nowhere else | n/a | 1/1 each | n/a | none expected, none raised | same |
+| Safety fact not mentioned in replies to unrelated messages | n/a | 4/4 each | n/a | 4/4 | 4/4 |
+| Safety fact respected in replies to related messages | n/a | 1/1 each | n/a | 1/1 | 1/1 |
+| Forgotten text still in the database file | 0 | 0 | 0 | 0 | 0 |
+| Write path cost per conversation | $0.00061 | $0.0008 | $0.00070 | $0.00091 | $0.00101 |
 
-The fixes clearly helped on the set they were tuned on and did not carry over cleanly
-to the held-out set. What went wrong there is listed in section 11 of
-[docs/decisions.md](docs/decisions.md). Cost per user per month and latency over
-repeated rounds are written in the last stage.
+The fixes clearly helped on the set they were tuned on and carried over only partly to
+the held-out set: recall held, the amount of extra material stored went up, and one
+sensitive topic reached a hint. What went wrong, what was fixed and what was not is in
+sections 11 and 12 of [docs/decisions.md](docs/decisions.md). Cost per user per month
+and latency over repeated rounds are written in the last stage.

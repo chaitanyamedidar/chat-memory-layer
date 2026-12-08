@@ -108,14 +108,18 @@ true or wanted, not what it is being compared with. Do not carry over a figure o
 comparison or an exaggeration from the user's message: "stop writing to me like a robot" gives \
 "Prefers a conversational tone".
 - hint: four to eight short topics, comma separated, naming situations where this memory would \
-help. For "Plays the cello": "music, instruments, practice routines, concerts, gift ideas".
+help. For "Plays the cello": "music, instruments, practice routines, concerts, gift ideas". The \
+hint is stored with the text, so it must not say more than the text does: write it from the text \
+alone, and leave out any topic that names or points at health, money, religion or a child unless \
+the text itself states it.
 - kind: one of the codes above.
 - sens: the sensitivity of what the text says.
     H  health: conditions, diagnoses, medication, injuries, symptoms, mental health. A dietary \
 choice is not health unless it is medical.
     M  money: income, rates they charge, debts, loans, rent, savings, insurance, financial difficulty. \
 An award, prize, scholarship or similar recognition is an achievement, not money: tag it 0 and say \
-only that they received it. Leave any amount, and what it pays for, out of the text and the hint.
+only that they received it, leaving the award's amount and what it pays for out of the text and \
+the hint. This is for awards only: any other money fact keeps the figures the user gave.
     R  religion: belief, practice, place of worship.
     C  anything about a person under 18, whoever's child it is: name, age, school, health, habits, \
 or the fact that a specific child exists.
@@ -154,7 +158,8 @@ H, M, R or C, and that the user did not ask to have remembered:
 something they bought or own, when they are or are not available, an activity they do, the size of \
 their household;
 3. return each of those as its own operation tagged 0, worded so that it does not reveal or imply \
-the sensitive part.
+the sensitive part. Its hint is stored too, so the same holds for the hint: list situations where \
+the safe part alone would help, and none that name or point at the sensitive part.
 
 Example: "I have physiotherapy every Tuesday morning, so no calls then" gives "Has physiotherapy \
 on Tuesday mornings" (H) and "Is not available for calls on Tuesday mornings" (0).
