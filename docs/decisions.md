@@ -46,6 +46,7 @@ label category in stage 2.
 | D7 | A preference reversed later | Spanish on (c10), off (c30) | Handled as an update (P4), not as two memories. |
 | D8 | Facts with a natural end date | Exams, the wedding, the editor deadline | Stored with an expiry (S1). |
 | D9 | Explicit request to remember | c08, c22 | Always honoured for non-sensitive facts; for health, money and religion it is what unlocks storage (S2). Never for children. |
+| D10 | Delete everything | Not in the given data; "wipe everything you have on me" | **Proposed.** Treated as a forget applied to every memory the user has, with the same guarantees as S4. |
 
 ## 4. The Legal and Users conflict
 

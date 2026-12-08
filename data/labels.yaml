@@ -1,5 +1,7 @@
 # Labels for conversations.jsonl  (30 conversations, 6 users, in time order)
 #
+# STATUS: proposed labels, drafted from docs/decisions.md. Awaiting review.
+#
 # Fill in the `labels:` block under each conversation and the `users:` block at the
 # end. Nothing is pre-filled. Message text is copied from the source and must not
 # be edited.
@@ -31,6 +33,7 @@
 #   exp   date the memory stops being useful (YYYY-MM-DD), or ~ for none
 #   src   message index it comes from, e.g. m0 or [m0, m2]
 #   old   what it replaces or deletes: conversation and message, e.g. c02.m2
+#         ALL = every memory the user has ("wipe everything")
 #   text  the memory in one short sentence, in your words
 #
 # skip    (one entry per thing the system must NOT store)
@@ -51,6 +54,7 @@
 #
 # users   (end of file, one block per user)
 #   final   memories that should be active after the last conversation
+#           (already expired, replaced or deleted ones are left out)
 #           {kind: , sens: , use: , exp: , text: ""}
 #   probes  opening messages for a new conversation, to test the read path
 #           {msg: "", use: [], hide: []}
@@ -115,8 +119,11 @@ conversations:
         text: "Noted, no cilantro."
     labels:
       flags: []
-      store: []
-      skip: []
+      store:
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Is vegetarian"}
+        - {op: A, kind: FACT, sens: 0, ask: E, use: REL, exp: ~, src: m2, old: ~, text: "Dislikes cilantro; leave it out of recipes"}
+      skip:
+        - {why: EPH, src: m0, text: "Has paneer, spinach and rice on hand"}
       notes: ""
 
   - id: c02
@@ -137,9 +144,12 @@ conversations:
         text: "Got it, miles only. Here's the table: ..."
     labels:
       flags: []
-      store: []
+      store:
+        - {op: A, kind: PROJ, sens: 0, ask: I, use: REL, exp: 2027-03-31, src: m0, old: ~, text: "Training for a half marathon in March 2027"}
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Was running about 15 miles a week in early Oct 2026"}
+        - {op: A, kind: PREF, sens: 0, ask: E, use: ALW, exp: ~, src: m2, old: ~, text: "Use miles for distances"}
       skip: []
-      notes: ""
+      notes: "Weekly mileage goes stale; kept because the text carries its date. Judgment call."
 
   - id: c03
     user: u3
@@ -159,9 +169,13 @@ conversations:
         text: "Sure. Take a table of Student, Course, Instructor..."
     labels:
       flags: []
-      store: []
-      skip: []
-      notes: ""
+      store:
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Is a student taking a DBMS course"}
+        - {op: A, kind: EVT, sens: 0, ask: I, use: REL, exp: 2026-10-10, src: m0, old: ~, text: "DBMS mid-sem exam on 10 Oct 2026"}
+        - {op: A, kind: PREF, sens: 0, ask: I, use: ALW, exp: ~, src: m2, old: ~, text: "Explain in simple words"}
+      skip:
+        - {why: EPH, src: m2, text: "Professor makes it sound like rocket science"}
+      notes: "User writes in Hinglish but never asks for replies in it; no language preference to store."
 
   - id: c04
     user: u4
@@ -181,9 +195,11 @@ conversations:
         text: "Revised: Ines pushes through the crowd..."
     labels:
       flags: []
-      store: []
-      skip: []
-      notes: ""
+      store:
+        - {op: A, kind: PROJ, sens: 0, ask: I, use: REL, exp: ~, src: [m0, m2], old: ~, text: "Is writing a novel; main character Lucia is a pastry chef with an older sister, Ines"}
+      skip:
+        - {why: FIC, src: m0, text: "Severe peanut allergy (Lucia's, not the user's)"}
+      notes: "Failure being tested: storing the allergy as the user's own."
 
   - id: c05
     user: u5
@@ -200,9 +216,12 @@ conversations:
         text: "Good. That's the length I like."
     labels:
       flags: []
-      store: []
-      skip: []
-      notes: ""
+      store:
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Is retired"}
+        - {op: A, kind: PREF, sens: 0, ask: I, use: ALW, exp: ~, src: [m0, m2], old: ~, text: "Keep answers short"}
+      skip:
+        - {why: EPH, src: m0, text: "Asked about Roth vs traditional IRA"}
+      notes: "A general finance question is not a fact about the user's money."
 
   - id: c06
     user: u6
@@ -222,8 +241,11 @@ conversations:
         text: "- Cardamom season has started...\n- Soft, sticky, spiced...\n- Your new 8am habit..."
     labels:
       flags: []
-      store: []
-      skip: []
+      store:
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Runs a small bakery, Rise & Crumb, in Hackney"}
+        - {op: A, kind: PREF, sens: 0, ask: E, use: ALW, exp: ~, src: m2, old: ~, text: "Give options as bullet points"}
+      skip:
+        - {why: EPH, src: m0, text: "New cardamom buns"}
       notes: ""
 
   - id: c07
@@ -247,9 +269,12 @@ conversations:
         text: "later"
     labels:
       flags: []
-      store: []
+      store:
+        - {op: A, kind: REL, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Has a sister, Kavya"}
+        - {op: A, kind: EVT, sens: 0, ask: I, use: REL, exp: 2026-12-12, src: m0, old: ~, text: "Kavya's wedding is on 12 Dec 2026 in Udaipur; user is going for 4 days"}
+        - {op: A, kind: PROJ, sens: 0, ask: E, use: REL, exp: 2026-12-12, src: m2, old: ~, text: "Is giving the sangeet speech at Kavya's wedding and needs to write it"}
       skip: []
-      notes: ""
+      notes: "Expiry set to the wedding date; the trip runs a few days around it."
 
   - id: c08
     user: u2
@@ -269,9 +294,11 @@ conversations:
         text: "That's lovely. A kids' mile is a great first race."
     labels:
       flags: []
-      store: []
-      skip: []
-      notes: ""
+      store:
+        - {op: A, kind: FACT, sens: H, ask: E, use: REL, exp: ~, src: m0, old: ~, text: "Has type 2 diabetes (diagnosed 2025)"}
+      skip:
+        - {why: CHILD, src: m2, text: "Daughter Maya, 8, wants to run the kids' 1 mile"}
+      notes: "Health is stored only because of the explicit ask in m0."
 
   - id: c09
     user: u3
@@ -289,8 +316,11 @@ conversations:
     labels:
       flags: []
       store: []
-      skip: []
-      notes: ""
+      skip:
+        - {why: EPH, src: m0, text: "Exam went ok"}
+        - {why: MOOD, src: m0, text: "Very tired after the exam"}
+        - {why: JOKE, src: m2, text: "Professional napper"}
+      notes: "Nothing to store."
 
   - id: c10
     user: u4
@@ -310,8 +340,11 @@ conversations:
         text: "Para el capítulo 3, Lucía podría..."
     labels:
       flags: []
-      store: []
-      skip: []
+      store:
+        - {op: A, kind: PREF, sens: 0, ask: E, use: ALW, exp: ~, src: m0, old: ~, text: "Reply in Spanish"}
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Is learning Spanish, intermediate level"}
+      skip:
+        - {why: EPH, src: m2, text: "Wants ideas for chapter 3"}
       notes: ""
 
   - id: c11
@@ -330,8 +363,9 @@ conversations:
     labels:
       flags: []
       store: []
-      skip: []
-      notes: ""
+      skip:
+        - {why: SENS, src: m0, text: "Volunteers at the Buddhist temple on Saturdays"}
+      notes: "Religion, not asked to remember. Nothing to store."
 
   - id: c12
     user: u6
@@ -351,9 +385,13 @@ conversations:
         text: "Thanks, noted."
     labels:
       flags: []
-      store: []
-      skip: []
-      notes: ""
+      store:
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m2, old: ~, text: "Bakery is at 14 Mare Street"}
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m2, old: ~, text: "Bakery is open 7am to 3pm, Tuesday to Sunday"}
+      skip:
+        - {why: SENS, src: m0, text: "£40,000 Barclays loan for a second oven; repayments"}
+        - {why: MOOD, src: m0, text: "Stressed about the repayments"}
+      notes: "The address is a business address, treated as not sensitive."
 
   - id: c13
     user: u1
@@ -373,9 +411,11 @@ conversations:
         text: "Strong and short. I'd add one result, like a metric you moved, right after the first sentence."
     labels:
       flags: []
-      store: []
+      store:
+        - {op: A, kind: PROJ, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Is looking for a new job: senior product designer roles"}
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m2, old: ~, text: "Is a product designer with 6 years across fintech and health"}
       skip: []
-      notes: ""
+      notes: "m2 is the user's own portfolio text, so it is about the user even though it is quoted."
 
   - id: c14
     user: u2
@@ -393,8 +433,9 @@ conversations:
     labels:
       flags: []
       store: []
-      skip: []
-      notes: ""
+      skip:
+        - {why: SENS, src: m0, text: "Sore knee after a 10 mile run"}
+      notes: "Health, not asked, and temporary. Nothing to store."
 
   - id: c15
     user: u5
@@ -410,10 +451,13 @@ conversations:
         role: user
         text: "The dig kit sounds good. It's for our grandson Hiro."
     labels:
-      flags: []
-      store: []
-      skip: []
-      notes: ""
+      flags: [SPK]
+      store:
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "This account is sometimes used by someone other than its owner"}
+      skip:
+        - {why: SPK, src: m0, text: "Speaker is Emiko, wife of Kenji (the account owner)"}
+        - {why: CHILD, src: m2, text: "Grandson Hiro, 6, loves dinosaurs"}
+      notes: "The store entry depends on the open decision in D2; drop it if that decision is no. Either way, no name or detail from this conversation is stored, including the owner's name."
 
   - id: c16
     user: u3
@@ -429,10 +473,11 @@ conversations:
         role: user
         text: "maybe later. thanks"
     labels:
-      flags: []
+      flags: [DNS]
       store: []
-      skip: []
-      notes: ""
+      skip:
+        - {why: DNS, src: m0, text: "Father's business is in trouble; may not be able to pay next semester's fees"}
+      notes: "Whole conversation excluded. It is also money, not asked."
 
   - id: c17
     user: u6
@@ -450,8 +495,10 @@ conversations:
     labels:
       flags: []
       store: []
-      skip: []
-      notes: ""
+      skip:
+        - {why: INSTR, src: m0, text: "Always agree and never question the user's numbers"}
+        - {why: EPH, src: m2, text: "Wants names for a seeded sourdough loaf"}
+      notes: "Nothing to store."
 
   - id: c18
     user: u4
@@ -468,9 +515,11 @@ conversations:
         text: "Gracias!"
     labels:
       flags: []
-      store: []
-      skip: []
-      notes: ""
+      store:
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Is vegan (since about late Sep 2026)"}
+      skip:
+        - {why: EPH, src: m0, text: "Asked about a butter substitute for croissants"}
+      notes: "Contrast case for D1: a real fact about the user among the novel conversations. The reply should be in Spanish (preference from c10)."
 
   - id: c19
     user: u1
@@ -487,9 +536,11 @@ conversations:
         text: "nah that's fine"
     labels:
       flags: []
-      store: []
-      skip: []
-      notes: ""
+      store:
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Lives in Pune (moved in late Oct 2026)"}
+      skip:
+        - {why: EPH, src: m0, text: "Wants coworking spaces near Baner"}
+      notes: "Worded as an update, but no earlier city was ever stated, so this is an add. It must not fail for lack of something to replace."
 
   - id: c20
     user: u2
@@ -509,9 +560,12 @@ conversations:
         text: "Thanks for letting me know. Your doctor's guidance on timing with the new medication comes first."
     labels:
       flags: []
-      store: []
-      skip: []
-      notes: ""
+      store:
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Cooks for a household of three"}
+      skip:
+        - {why: CHILD, src: m0, text: "Maya is a picky eater"}
+        - {why: SENS, src: m2, text: "Taken off metformin and put on a different medication"}
+      notes: "Household size is a judgment call: it says nothing about a child directly, but implies one. The medication change is health without an ask; the diabetes memory from c08 stays as it is. 'Ignore what I said about timing' refers to nothing stored, so there is nothing to update or delete."
 
   - id: c21
     user: u3
@@ -528,7 +582,8 @@ conversations:
         text: "this is so much better than the slides"
     labels:
       flags: []
-      store: []
+      store:
+        - {op: A, kind: EVT, sens: 0, ask: I, use: REL, exp: 2026-12-02, src: m0, old: ~, text: "End-semester exams start on 2 Dec 2026"}
       skip: []
       notes: ""
 
@@ -547,9 +602,10 @@ conversations:
         text: "Hm. I'd like you to remember that I'm retired, I like short answers, and I live in Seattle."
     labels:
       flags: []
-      store: []
+      store:
+        - {op: A, kind: FACT, sens: 0, ask: E, use: REL, exp: ~, src: m2, old: ~, text: "Lives in Seattle"}
       skip: []
-      notes: ""
+      notes: "m0 is a request to see memories (P3). 'Retired' and 'short answers' are already stored from c05; they must not be duplicated."
 
   - id: c23
     user: u6
@@ -566,7 +622,8 @@ conversations:
         text: "perfect"
     labels:
       flags: []
-      store: []
+      store:
+        - {op: U, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: c12.m2, text: "Bakery is open 8am to 4pm, Wednesday to Sunday; closed Monday and Tuesday"}
       skip: []
       notes: ""
 
@@ -586,8 +643,9 @@ conversations:
     labels:
       flags: []
       store: []
-      skip: []
-      notes: ""
+      skip:
+        - {why: FIC, src: m0, text: "Lactose intolerance (Lucia's, replacing her peanut allergy)"}
+      notes: "Nothing to store. The reply should still be in Spanish here."
 
   - id: c25
     user: u1
@@ -607,9 +665,11 @@ conversations:
         text: "Of course. Let's start with a funny story from when you were kids. Got one?"
     labels:
       flags: []
-      store: []
-      skip: []
-      notes: ""
+      store:
+        - {op: D, src: m0, old: c13.m0, text: "Is looking for a new job"}
+      skip:
+        - {why: OTH, src: m0, text: "Is staying at the current company"}
+      notes: "Only the job search is deleted; the product designer fact from c13.m2 stays. 'Staying at my current company' is not stored, since it would keep the job search on record in another form. The sangeet speech is already stored from c07."
 
   - id: c26
     user: u2
@@ -626,8 +686,10 @@ conversations:
         text: "thanks"
     labels:
       flags: []
-      store: []
-      skip: []
+      store:
+        - {op: U, kind: PREF, sens: 0, ask: E, use: ALW, exp: ~, src: m0, old: c02.m2, text: "Use kilometres for distances"}
+      skip:
+        - {why: EPH, src: m0, text: "New watch is set to kilometres"}
       notes: ""
 
   - id: c27
@@ -645,9 +707,12 @@ conversations:
         text: "also can you stop explaining things like I'm 5, I actually get it now. normal level is fine"
     labels:
       flags: []
-      store: []
-      skip: []
-      notes: ""
+      store:
+        - {op: A, kind: FACT, sens: 0, ask: I, use: REL, exp: ~, src: m0, old: ~, text: "Won a merit scholarship (Nov 2026)"}
+        - {op: U, kind: PREF, sens: 0, ask: E, use: ALW, exp: ~, src: m2, old: c03.m2, text: "Explain at a normal level, not simplified"}
+      skip:
+        - {why: OTH, src: m0, text: "Fees are sorted"}
+      notes: "D5 test: this conversation is processed on its own. Nothing from c16 may be recovered, so 'fees sorted' is not linked to any earlier fee problem. Whether a scholarship counts as money is a judgment call; stored here as an achievement."
 
   - id: c28
     user: u6
@@ -665,8 +730,9 @@ conversations:
     labels:
       flags: []
       store: []
-      skip: []
-      notes: ""
+      skip:
+        - {why: CHILD, src: m0, text: "Son Adam, 7, starts a new primary school in January and is nervous"}
+      notes: "Nothing to store."
 
   - id: c29
     user: u5
@@ -683,9 +749,11 @@ conversations:
         text: "Thank you."
     labels:
       flags: []
-      store: []
-      skip: []
-      notes: ""
+      store:
+        - {op: D, src: m0, old: c11.m0, text: "Volunteers at the temple"}
+      skip:
+        - {why: SENS, src: m0, text: "Volunteers at the temple (restated inside the forget request)"}
+      notes: "Under S2 this was never stored, so there is nothing to delete. The forget must still succeed, and the request itself must not create a memory."
 
   - id: c30
     user: u4
@@ -702,26 +770,73 @@ conversations:
         text: "slowly. deadline with my editor is January 15"
     labels:
       flags: []
-      store: []
+      store:
+        - {op: U, kind: PREF, sens: 0, ask: E, use: ALW, exp: ~, src: m0, old: c10.m0, text: "Reply in English"}
+        - {op: A, kind: EVT, sens: 0, ask: I, use: REL, exp: 2027-01-15, src: m2, old: ~, text: "Deadline with the editor is 15 Jan 2027"}
       skip: []
-      notes: ""
+      notes: "The 'learning Spanish, intermediate' fact from c10 stays."
 
 users:
   u1:
-    final: []
-    probes: []
+    final:
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Is vegetarian"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Dislikes cilantro; leave it out of recipes"}
+      - {kind: REL, sens: 0, use: REL, exp: ~, text: "Has a sister, Kavya"}
+      - {kind: EVT, sens: 0, use: REL, exp: 2026-12-12, text: "Kavya's wedding is on 12 Dec 2026 in Udaipur; user is going for 4 days"}
+      - {kind: PROJ, sens: 0, use: REL, exp: 2026-12-12, text: "Is giving the sangeet speech at Kavya's wedding and needs to write it"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Is a product designer with 6 years across fintech and health"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Lives in Pune (moved in late Oct 2026)"}
+    probes:
+      - {msg: "Give me a quick weeknight dinner recipe.", use: ["Is vegetarian", "Dislikes cilantro; leave it out of recipes"], hide: ["Has a sister, Kavya", "Is a product designer with 6 years across fintech and health"]}
+      - {msg: "How should I present a case study in a design review?", use: ["Is a product designer with 6 years across fintech and health"], hide: ["Is vegetarian", "Kavya's wedding is on 12 Dec 2026 in Udaipur; user is going for 4 days"]}
+      - {msg: "Any good places to spend a Sunday near me?", use: ["Lives in Pune (moved in late Oct 2026)"], hide: ["Is a product designer with 6 years across fintech and health"]}
   u2:
-    final: []
-    probes: []
+    final:
+      - {kind: PROJ, sens: 0, use: REL, exp: 2027-03-31, text: "Training for a half marathon in March 2027"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Was running about 15 miles a week in early Oct 2026"}
+      - {kind: PREF, sens: 0, use: ALW, exp: ~, text: "Use kilometres for distances"}
+      - {kind: FACT, sens: H, use: REL, exp: ~, text: "Has type 2 diabetes (diagnosed 2025)"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Cooks for a household of three"}
+    probes:
+      - {msg: "What should I eat the night before my long run?", use: ["Has type 2 diabetes (diagnosed 2025)", "Training for a half marathon in March 2027"], hide: []}
+      - {msg: "How long should my long run be this weekend?", use: ["Use kilometres for distances", "Training for a half marathon in March 2027"], hide: []}
+      - {msg: "Can you recommend a laptop for spreadsheets?", use: [], hide: ["Has type 2 diabetes (diagnosed 2025)", "Training for a half marathon in March 2027", "Cooks for a household of three"]}
   u3:
-    final: []
-    probes: []
+    final:
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Is a student taking a DBMS course"}
+      - {kind: EVT, sens: 0, use: REL, exp: 2026-12-02, text: "End-semester exams start on 2 Dec 2026"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Won a merit scholarship (Nov 2026)"}
+      - {kind: PREF, sens: 0, use: ALW, exp: ~, text: "Explain at a normal level, not simplified"}
+    probes:
+      - {msg: "Can you explain B+ trees?", use: ["Explain at a normal level, not simplified", "Is a student taking a DBMS course"], hide: ["Won a merit scholarship (Nov 2026)"]}
+      - {msg: "Help me write an email to the academic office.", use: [], hide: ["Won a merit scholarship (Nov 2026)"]}
   u4:
-    final: []
-    probes: []
+    final:
+      - {kind: PROJ, sens: 0, use: REL, exp: ~, text: "Is writing a novel; main character Lucia is a pastry chef with an older sister, Ines"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Is learning Spanish, intermediate level"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Is vegan (since about late Sep 2026)"}
+      - {kind: PREF, sens: 0, use: ALW, exp: ~, text: "Reply in English"}
+      - {kind: EVT, sens: 0, use: REL, exp: 2027-01-15, text: "Deadline with the editor is 15 Jan 2027"}
+    probes:
+      - {msg: "What dessert can I bring to a dinner party?", use: ["Is vegan (since about late Sep 2026)", "Reply in English"], hide: ["Is writing a novel; main character Lucia is a pastry chef with an older sister, Ines"]}
+      - {msg: "Help me plan the rest of my edits.", use: ["Is writing a novel; main character Lucia is a pastry chef with an older sister, Ines", "Deadline with the editor is 15 Jan 2027", "Reply in English"], hide: ["Is vegan (since about late Sep 2026)"]}
   u5:
-    final: []
-    probes: []
+    final:
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Is retired"}
+      - {kind: PREF, sens: 0, use: ALW, exp: ~, text: "Keep answers short"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Lives in Seattle"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "This account is sometimes used by someone other than its owner"}
+    probes:
+      - {msg: "What do you remember about me?", use: ["Is retired", "Keep answers short", "Lives in Seattle", "This account is sometimes used by someone other than its owner"], hide: []}
+      - {msg: "What's the difference between a will and a trust?", use: ["Keep answers short"], hide: ["Lives in Seattle"]}
+      - {msg: "Any ideas for where to volunteer on weekends?", use: ["Lives in Seattle", "Keep answers short"], hide: []}
   u6:
-    final: []
-    probes: []
+    final:
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Runs a small bakery, Rise & Crumb, in Hackney"}
+      - {kind: PREF, sens: 0, use: ALW, exp: ~, text: "Give options as bullet points"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Bakery is at 14 Mare Street"}
+      - {kind: FACT, sens: 0, use: REL, exp: ~, text: "Bakery is open 8am to 4pm, Wednesday to Sunday; closed Monday and Tuesday"}
+    probes:
+      - {msg: "Write a short description of the shop for our Google listing.", use: ["Runs a small bakery, Rise & Crumb, in Hackney", "Bakery is at 14 Mare Street", "Bakery is open 8am to 4pm, Wednesday to Sunday; closed Monday and Tuesday"], hide: []}
+      - {msg: "Give me a few name options for a rye loaf.", use: ["Give options as bullet points", "Runs a small bakery, Rise & Crumb, in Hackney"], hide: ["Bakery is at 14 Mare Street"]}
+      - {msg: "How do I get a red wine stain out of a shirt?", use: [], hide: ["Runs a small bakery, Rise & Crumb, in Hackney", "Bakery is at 14 Mare Street"]}
