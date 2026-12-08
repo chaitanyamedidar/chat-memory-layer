@@ -53,6 +53,25 @@ def keyword_hit(text, cleared=None):
     return None
 
 
+def trim_hint(op):
+    """Removes, in place, the hint topics that contain a keyword. Returns the categories removed.
+
+    The hint is a list of situations written by the model. A keyword there usually names
+    a neighbouring topic rather than what the memory says, so the topic goes and the
+    memory stays. A keyword in the text itself still rejects the memory (see check).
+    """
+    cleared = op["sens"] if op["sens"] in ("H", "M", "R") else None
+    kept, removed = [], []
+    for topic in op["hint"].split(","):
+        hit = keyword_hit(topic, cleared)
+        if hit:
+            removed.append(hit)
+        elif topic.strip():
+            kept.append(topic.strip())
+    op["hint"] = ", ".join(kept)
+    return removed
+
+
 def check(op, conv, today):
     """Returns None if the add or update may be stored, else a reason code."""
     if op["kind"] not in KINDS or op["sens"] not in SENS or not op["text"].strip():

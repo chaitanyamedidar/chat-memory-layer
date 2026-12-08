@@ -84,8 +84,13 @@ already processed is skipped.
    4. Policy (S2): reject `sens = C`; reject `H`, `M` or `R` unless `explicit` is true.
       One setting turns the explicit-ask exception off.
    5. Keyword list: for a record tagged `sens = 0`, scan `text` and `hint` for health,
-      money and religion terms; for every record, scan for child terms. A hit rejects
-      the record.
+      money and religion terms; for every record, scan for child terms. A hit in the
+      `text` rejects the record. A hit in the `hint` removes that one hint topic and
+      keeps the record (logged as `hint_trimmed`): the hint lists situations, so a
+      keyword there usually names a neighbouring topic, not what the memory says, and
+      once the topic is removed the stored row holds no such word. Trade-off: if the
+      model wrongly tagged the fact itself as not sensitive and only its hint gave it
+      away, the record is now kept with a clean hint, where before it was rejected.
    6. Expiry: a date already in the past is not stored.
    7. Duplicate: an `add` that says the same as an existing memory becomes no change.
 4. **Apply in one transaction.** A delete removes the row and writes exclusions for its

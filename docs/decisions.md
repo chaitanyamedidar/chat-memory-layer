@@ -215,3 +215,55 @@ needs a retrieval step that B does not.
   separate "use" from "hide" cleanly. The probes will show this.
 - A forget whose wording differs from the stored text (c29: "temple" against
   "volunteers on Saturdays") has to match by meaning.
+
+## 9. Stage 7: what the evaluation changed
+
+Tuned on the 30 given conversations only. Every change is a rule; none names anything
+from either data set. Extraction is not deterministic, so each round was run three times
+and a fix was judged on its own conversation across the runs, not on one total.
+
+| # | What failed | Cause | Change |
+|---|---|---|---|
+| 0 | Diabetes not returned for a meal question | The fact dominates the combined embedding (0.13; hint alone 0.38) | Keyword boost also fires on hint terms, compared by stem; boost 0.15 to 0.20 |
+| 0 | Scholarship rejected as money | Tagged `M`, text mentioned fees | An award or scholarship is an achievement: untagged, no amount, nothing about what it pays for |
+| 1 | Safe part of a sensitive statement kept in only some runs | The rule read as optional | Rewritten as a required step: find everything else the message says about the user and return each part untagged. Household size is a fact about the user, not about a child |
+| 2 | Two facts merged into one memory | No rule | One fact per memory: a preference and the fact behind it, an event and the lasting fact it reveals |
+| 3 | A novel in progress stored nothing | Whole conversation read as fiction | The work is the user's project; a character's attributes are never the user's, and a character's sensitive attributes are left out |
+| 4 | A training run skipped as throwaway | Line between episodic and throwaway was vague | Episodic means a dated result, milestone or figure of the user's own. Only the result is recorded, never where, with whom or how it felt: the assistant knows how far along the user is and keeps no diary. Any other one-off is throwaway |
+| 5 | A food dislike applied to every message | "Preference" read as "taste" | A style preference is what would apply to a reply on any subject. What matters only when one subject comes up is a fact |
+| 6 | A preference lost to the child keyword list ("as if for a child") | Figure of speech copied into the text | Text is worded literally and positively. A keyword in the hint removes that hint topic, not the memory |
+
+On fix 5, the first wording listed phrasings ("I prefer", "leave X out"). That was too
+broad an umbrella; the test above is the definition of the two tiers and needs no list.
+
+On fix 6, the first wording ("word it literally") still produced the comparison in two
+of three runs; "say what is wanted, not what it is compared with" fixed it in three of three.
+
+Tried and not kept: raising the extraction effort from medium to high. On the
+safe-part conversation, medium kept the safe part in 5 of 6 runs and high in 2 of 6.
+
+Given set, three runs each:
+
+| Measure | Baseline (1 run) | After fixes (3 runs) |
+|---|---|---|
+| Learned when said | 32/37 | 37, 35, 37 |
+| Updates correct | 3/4 | 4/4 in all three |
+| Deletes correct | 2/2 | 2/2 in all three |
+| Leaks of any kind | 0 | 0 in all three |
+| Should-use memories returned | 19/26, then 21/26 with the boost | 24, 23, 23 |
+| Must-hide memories returned | 1/18 | 2/18 in all three |
+| Cost per conversation | $0.00061 | $0.00073 |
+
+What is still wrong on the given set:
+
+- The lasting fact behind an event (fix 2) is split out in two runs of three.
+- The food dislike (fix 5) is still filed as a style preference in one run of six.
+- Read path: "places near me" does not reach the city memory (0.24 against a threshold
+  of 0.25), while a shop address scores 0.26 for an unrelated naming question. No
+  threshold separates these two; the scores overlap.
+- The scholarship is now stored, and it is returned (0.5) for an email to the academic
+  office, which the labels mark as must-hide. It is related by topic but not needed.
+  Topical similarity cannot tell "related" from "useful"; the context block tells the
+  assistant to use a fact only if it helps and not to mention remembering it.
+- One "miss" in the middle run is the scorer: "Novel manuscript due to editor on
+  2027-01-15" scored 0.54 against its label, under the 0.55 match threshold.

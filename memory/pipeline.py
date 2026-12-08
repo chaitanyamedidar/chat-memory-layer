@@ -82,7 +82,10 @@ def process(db, conv, force=False):
             out["deleted"] += 1
             continue
 
+        trimmed = [] if blocked else policy.trim_hint(op)
         reason = blocked or policy.check(op, conv, today)
+        if not reason and trimmed:
+            store.log(db, "check", "hint_trimmed", uid, cid, reason=",".join(sorted(set(trimmed))), src=src)
         if reason:
             store.log(db, "check", "reject", uid, cid, reason=reason, src=src)
             out["rejected"].append(reason)
