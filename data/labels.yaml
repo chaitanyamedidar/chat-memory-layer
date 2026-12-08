@@ -39,7 +39,7 @@
 #   text  the memory in one short sentence, in your words
 #
 # offer   (one entry per consent question the system SHOULD raise)
-#   PROPOSED in stage 7, not yet reviewed. A sensitive fact said without an ask
+#   Added in stage 7, reviewed and approved. A sensitive fact said without an ask
 #   that constrains advice. It stays in `skip` as well: nothing is stored unless
 #   the user later says yes. A conversation with no `offer` key expects none.
 #   {src: , sens: , level: }

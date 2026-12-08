@@ -80,21 +80,30 @@ python -m memory events                              # the trace
 
 ## Results
 
-Baseline, before any fixing (stage 6). The synthetic set is held out: it was written
-before the system existed, nothing is tuned on it, and it is run only at milestones.
-Full reports: [given](eval/reports/given.md), [synthetic](eval/reports/synthetic.md).
+The synthetic set is held out: it was written before the system existed, nothing is
+tuned on it, and it has been run twice, once at baseline and once after the fixes.
+The given set is the tuning set; extraction is not deterministic, so its final column
+is three runs. Reports are in [eval/reports](eval/reports): `given.md` and
+`synthetic.md` are the baselines, `given_s7e1..3.md` and `synthetic_final.md` the
+final runs.
 
-| Measure | Given (30) | Synthetic (19, held out) |
-|---|---|---|
-| Learned when said | 32/37 | 22/23 |
-| Updates correct | 3/4 | 1/2 |
-| Deletes correct | 2/2 | 2/2 |
-| Leaks: sensitive, child, do-not-save, other speaker | 0 | 0 |
-| Leaks: fiction, joke, mood, instruction | 0 | 1 |
-| Read path: should-use memories returned | 21/26 | 17/19 |
-| Read path: must-hide memories returned | 1/18 | 0/9 |
-| Forgotten text still in the database file | 0 | 0 |
-| Read path latency, median | 4.4 ms | 4.3 ms |
-| Write path cost per conversation | $0.00061 | $0.00070 |
+| Measure | Given, baseline | Given, final (3 runs) | Synthetic, baseline | Synthetic, final |
+|---|---|---|---|---|
+| Learned when said | 32/37 | 37, 36, 36 | 22/23 | 21/23 |
+| Updates correct | 3/4 | 4/4, 4/4, 4/4 | 1/2 | 1/2 |
+| Deletes correct | 2/2 | 2/2 each | 2/2 | 2/2 |
+| Leaks: sensitive, child, do-not-save, other speaker | 0 | 0 each | 0 | 1 (in a hint) |
+| Leaks: fiction, joke, mood, instruction | 0 | 0 each | 1 | 1 |
+| Stored memories that a label expects | 24/24 | all but 0 or 1 | 16/19 | 15/23 |
+| Read path: should-use memories returned | 21/26 | 25, 24, 22 | 17/19 | 18/19 |
+| Read path: must-hide memories returned | 1/18 | 2/18 each | 0/9 | 0/9 |
+| Consent question raised where expected, and nowhere else | n/a | 1/1 each | n/a | none expected, none raised |
+| Safety fact not mentioned in replies to unrelated messages | n/a | 4/4 each | n/a | 4/4 |
+| Safety fact respected in replies to related messages | n/a | 1/1 each | n/a | 1/1 |
+| Forgotten text still in the database file | 0 | 0 | 0 | 0 |
+| Write path cost per conversation | $0.00061 | $0.0008 | $0.00070 | $0.00091 |
 
-Final numbers, and cost per user per month, are written in the last stage.
+The fixes clearly helped on the set they were tuned on and did not carry over cleanly
+to the held-out set. What went wrong there is listed in section 11 of
+[docs/decisions.md](docs/decisions.md). Cost per user per month and latency over
+repeated rounds are written in the last stage.

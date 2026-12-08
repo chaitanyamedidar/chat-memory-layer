@@ -20,6 +20,14 @@ because these give most about would there their which could other were been more
 each does doing being here where why should lives live runs uses used using gives give keep keeps
 answers answer reply replies prefers prefer relevant leave left going plans plan needs need wants
 """.split())
+# Words of asking, not of subject. Without these, "Help me write an email" matched a memory
+# whose hint said "study help" and pulled it into an unrelated message.
+_STOP |= set("""
+help helps helped helping write writes writing wrote written make makes making made tell tells show
+shows find finds explain explains idea ideas tip tips advice suggest suggests suggestion suggestions
+recommend recommends recommendation recommendations question questions good best better option options
+thing things please thanks thank some few general
+""".split())
 
 
 def stem(word):

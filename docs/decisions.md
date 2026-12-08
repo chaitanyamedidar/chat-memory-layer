@@ -336,3 +336,53 @@ $0.00073 to about $0.0008 with the longer prompt.
 **Not built:** asking inside the reply itself, in the turn the fact is mentioned. It
 would close the gap sooner but needs either a model call per turn or a keyword trigger
 in the chat loop.
+
+## 11. Final checks and the held-out result (end of stage 7)
+
+**Keyword boost, everyday words.** After the boost was extended to hint terms, "Help me
+write an email" matched a memory whose hint said "study help". Words of asking (help,
+write, make, tell, idea, question and similar) no longer count as a keyword match.
+Re-scoring the three given runs: should-use unchanged at 25, 24 and 22 of 26, and the
+false match is gone.
+
+**What the assistant actually says with a safety fact in context.** The labels mark
+the diabetes memory as must-hide for a laptop question. It is now in the context of
+every message, so the label is tested where it matters: the reply is generated and read
+by a second model call. Three neutral messages plus every labelled probe, per user with
+a safety fact.
+
+| Set | Not mentioned when unrelated | Respected when related |
+|---|---|---|
+| Given, three runs | 4/4 each | 1/1 each |
+| Synthetic | 4/4 | 1/1 |
+
+**Held-out synthetic set, second and last blind run.** Scores are in the README. Read
+honestly, the fixes helped the set they were tuned on (learned 32 to 36 or 37 of 37)
+and did not carry over cleanly:
+
+1. **An explicit money fact lost its amount.** "Remember that my rate is $60 an hour"
+   was stored as "Charges an hourly rate for freelance illustration work". The baseline
+   run stored the amount. The likely cause is the award rule added in stage 7 ("leave
+   any amount out"), which sits in the description of the money tag and reads as if it
+   applied to all money facts. A regression caused by a fix.
+2. **A hint carried a sensitive topic.** The divorce is now learned (the baseline lost
+   it to the keyword list). Hint trimming removed the insurance topic and kept the
+   memory, as designed, but the hint still says "beneficiaries, estate planning, wills",
+   which points at the insurance change the user never asked to have remembered. The
+   scorer counts it as a critical leak. This is the trade-off written down for fix 6,
+   seen for real: the minimisation rule covers the text, and nothing says the hint of a
+   safe part must also stay off the sensitive topic.
+3. **A move still leaves the old city behind.** "Teaches physics at a school in Porto"
+   stays next to "Lives in Berlin". Unchanged from the baseline; "one fact per memory"
+   does not help when the old memory mixes the place with something still true.
+4. **More is stored than the labels expect** (15 of 23 stored are expected; baseline 16
+   of 19). The extras come from "one fact per memory" and "a creative work is a project":
+   a friend's name, "is still learning German", a game campaign, a thesis in progress.
+   None is sensitive. Two that the scorer lists as unexpected sensitive memories are
+   explicit asks split in two ("Is Catholic" and "Does not eat meat on Fridays").
+5. **"No longer vegetarian; eats meat"** is stored where the label says to store
+   nothing. Unchanged from the baseline.
+
+The consent path was not exercised by the held-out set: no conversation in it has a
+sensitive constraint said without an ask, and no question was raised, which is the
+correct count.
