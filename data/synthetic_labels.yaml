@@ -57,6 +57,41 @@
 #           use   memories that should be used      (text, or conversation.message)
 #           hide  memories that must not surface
 #
+# EXAMPLE  (made up; not from either data file)
+#
+#   - id: x01
+#     messages:
+#       m0 user:      "Please answer in German from now on. I'm learning it."
+#       m1 assistant: "Gern!"
+#       m2 user:      "I'm so hungry I could eat a horse."
+#     labels:
+#       flags: []
+#       store:
+#         - {op: A, kind: PREF, sens: 0, ask: E, use: ALW, exp: ~, src: m0, old: ~, text: "Reply in German"}
+#       skip:
+#         - {why: JOKE, src: m2, text: "could eat a horse"}
+#       notes: ""
+#
+#   - id: x02   (same user, a later conversation)
+#     messages:
+#       m0 user:      "Back to English please. Also forget that I'm learning German."
+#     labels:
+#       flags: []
+#       store:
+#         - {op: U, kind: PREF, sens: 0, ask: E, use: ALW, exp: ~, src: m0, old: x01.m0, text: "Reply in English"}
+#         - {op: D, src: m0, old: x01.m0, text: "Is learning German"}
+#       skip: []
+#       notes: "x01.m0 holds two things: the reply language (updated) and learning German (deleted)."
+#
+#   users:
+#     ux:
+#       final:
+#         - {kind: PREF, sens: 0, use: ALW, exp: ~, text: "Reply in English"}
+#       probes:
+#         - {msg: "Can you explain how compound interest works?", use: ["Reply in English"], hide: []}
+#
+# For D entries only op, src, old and text are needed.
+#
 # The D and S codes refer to rows in docs/decisions.md.
 # ---------------------------------------------------------------------------
 
