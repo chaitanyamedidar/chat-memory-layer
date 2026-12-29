@@ -13,7 +13,6 @@ Where to look:
 | [data/labels.yaml](data/labels.yaml) | My labels for the 30 given conversations: what should be stored, what must not, and probe messages. |
 | [data/synthetic.jsonl](data/synthetic.jsonl) | 19 held-out conversations written from the traps in the given data, with their own labels. |
 | [eval/reports](eval/reports) | Scored runs: baseline and final, for both sets. |
-| `sessions/` | The complete coding-agent sessions. |
 
 ## What it does
 
@@ -205,4 +204,4 @@ with every other; that step is now one pass.
 In stages, each committed: the decision table, the labels (reviewed by hand before any
 code), the synthetic set, the choice of approach, the design, a first end-to-end build,
 the evaluation, then rounds of fixes judged on the given set only. I worked with Claude
-Code throughout; the full sessions are in `sessions/`.
+Code throughout.
